@@ -1,0 +1,42 @@
+{
+  "entities": {
+    "Message": {
+      "title": "Message",
+      "description": "A single message in a chat session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string" },
+        "userId": { "type": "string" },
+        "originalPrompt": { "type": "string" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "role", "content", "timestamp", "userId"]
+    },
+    "ChatSession": {
+      "title": "Chat Session",
+      "description": "A collection of messages between a user and the AI",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "userId": { "type": "string" },
+        "updatedAt": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "title", "userId", "updatedAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "sessions": {
+      "schema": "ChatSession",
+      "description": "Top-level collection for chat sessions"
+    },
+    "sessions/{sessionId}/messages": {
+      "schema": "Message",
+      "description": "Sub-collection of messages for a session"
+    }
+  }
+}

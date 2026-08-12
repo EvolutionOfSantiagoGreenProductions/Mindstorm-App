@@ -1,0 +1,6 @@
+{
+  "name": "MindStorm",
+  "description": "MindStorm features the MindStorm Intelligence Engine — a high-density neural synthesis module offering prompt enrichment, deep architectural auditing, stream data synthesis, and instant SEO Knowledge Graph node cluster strikes.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["AI Chatbot", "Prompt Engineering", "Voice Interaction"]
+}
