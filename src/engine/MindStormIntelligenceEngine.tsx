@@ -104,8 +104,8 @@ export default function SecondaryAppModule() {
 
   return (
     <div className={`space-y-8 ${className}`}>
-      {/* Cordoned Engine Header - Bold Metallic Chrome Photogenic Frame */}
-      <div className="relative p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 border border-slate-700/70 shadow-[0_0_50px_rgba(0,240,255,0.15)] overflow-hidden">
+      {/* Cordoned Engine Header - Translucent Glass Frame */}
+      <div className="relative p-6 sm:p-8 rounded-2xl bg-slate-950/30 backdrop-blur-md border border-cyan-500/30 shadow-[0_0_50px_rgba(0,240,255,0.12)] overflow-hidden">
         {/* Photogenic Mirrored Chrome Highlight Overlays */}
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-violet-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -165,7 +165,7 @@ export default function SecondaryAppModule() {
                   {embedCopied ? 'COPIED INJECTION SNIPPET' : 'COPY CODE'}
                 </button>
               </div>
-              <pre className="p-4 bg-slate-950 rounded-xl border border-slate-800 text-[11px] font-mono text-cyan-300 overflow-x-auto leading-relaxed">
+              <pre className="p-4 bg-slate-950/40 backdrop-blur-md rounded-xl border border-white/10 text-[11px] font-mono text-cyan-300 overflow-x-auto leading-relaxed">
                 {embedSnippet}
               </pre>
             </motion.div>
@@ -187,14 +187,14 @@ export default function SecondaryAppModule() {
             <button
               key={tab.id}
               onClick={() => setActiveMode(tab.id as EngineMode)}
-              className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group ${
+              className={`p-4 rounded-xl border text-left transition-all relative overflow-hidden group backdrop-blur-md ${
                 isActive
-                  ? 'bg-slate-900 border-cyan-400 text-white shadow-[0_0_25px_rgba(0,240,255,0.25)]'
-                  : 'bg-slate-950/60 border-slate-800/80 text-slate-400 hover:border-slate-700 hover:bg-slate-900/40 hover:text-slate-200'
+                  ? 'bg-cyan-950/35 border-cyan-400 text-white shadow-[0_0_25px_rgba(0,240,255,0.25)]'
+                  : 'bg-slate-950/25 border-white/10 text-slate-400 hover:border-slate-700 hover:bg-slate-900/35 hover:text-slate-200'
               }`}
             >
               {isActive && (
-                <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/10 via-indigo-500/10 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/15 via-indigo-500/15 to-transparent pointer-events-none" />
               )}
               <div className="flex items-center gap-2.5 mb-1.5">
                 <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400 animate-pulse' : 'text-slate-500 group-hover:text-slate-300'}`} />
@@ -219,8 +219,8 @@ export default function SecondaryAppModule() {
           />
 
           {/* Interactive Input Box */}
-          <div className="p-5 bg-slate-950 rounded-xl border border-slate-800 space-y-4 shadow-xl relative">
-            <div className="flex justify-between items-center text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-800/80 pb-2.5">
+          <div className="p-5 bg-slate-950/30 backdrop-blur-md rounded-xl border border-white/10 space-y-4 shadow-xl relative">
+            <div className="flex justify-between items-center text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-white/10 pb-2.5">
               <span className="flex items-center gap-2">
                 <Terminal className="w-3.5 h-3.5 text-cyan-400" />
                 INPUT PROMPT // MODE: {activeMode.toUpperCase()}
@@ -233,7 +233,7 @@ export default function SecondaryAppModule() {
               onChange={(e) => setInputPrompt(e.target.value)}
               placeholder={`Enter prompt or topic for ${activeMode.replace('_', ' ')}...`}
               rows={4}
-              className="w-full bg-slate-900/80 border border-slate-800 rounded-lg p-3 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/50 resize-none font-mono leading-relaxed"
+              className="w-full bg-slate-950/40 backdrop-blur-sm border border-white/10 rounded-lg p-3 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/50 resize-none font-mono leading-relaxed"
             />
 
             {/* Quick Sample Prompts */}
@@ -247,7 +247,7 @@ export default function SecondaryAppModule() {
                       setInputPrompt(sample);
                       handleRunEnrichment(sample);
                     }}
-                    className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 rounded-lg text-[10px] text-slate-300 hover:text-cyan-300 transition-all text-left truncate max-w-full"
+                    className="px-2.5 py-1 bg-slate-950/30 hover:bg-slate-900/50 border border-white/10 hover:border-cyan-500/40 rounded-lg text-[10px] text-slate-300 hover:text-cyan-300 transition-all text-left truncate max-w-full backdrop-blur-sm"
                   >
                     {sample}
                   </button>
@@ -287,24 +287,24 @@ export default function SecondaryAppModule() {
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-6 bg-slate-950 rounded-xl border border-slate-700/80 space-y-6 shadow-2xl relative"
+              className="p-6 bg-slate-950/35 backdrop-blur-md rounded-xl border border-cyan-500/30 space-y-6 shadow-2xl relative"
             >
               {/* Photogenic Chrome Header */}
-              <div className="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-slate-800">
+              <div className="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-white/10">
                 <div className="flex items-center gap-2.5">
                   <div className="w-7 h-7 bg-cyan-500/20 border border-cyan-400/40 rounded-lg flex items-center justify-center">
                     <Sparkles className="w-4 h-4 text-cyan-400" />
                   </div>
                   <div>
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-white">MINDSTORM SYNTHESIZED OUTPUT</h3>
-                    <p className="text-[10px] text-slate-500 font-mono">LATENCY: {result.latencyMs}ms // DENSITY: {result.densityMultiplier}x</p>
+                    <p className="text-[10px] text-slate-400 font-mono">LATENCY: {result.latencyMs}ms // DENSITY: {result.densityMultiplier}x</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleCopy}
-                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 rounded-lg flex items-center gap-1.5 transition-all"
+                    className="px-3 py-1.5 bg-slate-950/40 hover:bg-slate-900/60 border border-white/10 text-xs font-bold text-slate-200 rounded-lg flex items-center gap-1.5 transition-all backdrop-blur-sm"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
                     {copied ? 'COPIED' : 'COPY OUTPUT'}
@@ -313,7 +313,7 @@ export default function SecondaryAppModule() {
                   {onNewChatWithPrompt && (
                     <button
                       onClick={() => onNewChatWithPrompt(result.enrichedPrompt)}
-                      className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-slate-950 text-xs font-extrabold rounded-lg flex items-center gap-1.5 transition-all shadow-md"
+                      className="px-3 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold rounded-lg flex items-center gap-1.5 transition-all shadow-md"
                     >
                       SEND TO WORKSPACE
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -323,7 +323,7 @@ export default function SecondaryAppModule() {
               </div>
 
               {/* High-Density SEO Knowledge Graph Node Cluster Strikes */}
-              <div className="p-4 bg-slate-900/60 rounded-xl border border-indigo-500/30 space-y-3">
+              <div className="p-4 bg-indigo-950/30 backdrop-blur-md rounded-xl border border-indigo-500/30 space-y-3">
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-indigo-300">
                   <span className="flex items-center gap-1.5">
                     <Network className="w-3.5 h-3.5 text-indigo-400" />
@@ -336,7 +336,7 @@ export default function SecondaryAppModule() {
                   {result.seoKeywords.map((kw, idx) => (
                     <span
                       key={idx}
-                      className="px-2.5 py-1 bg-indigo-950/70 border border-indigo-500/30 rounded-md text-[10px] font-mono text-indigo-200 font-bold hover:border-cyan-400 transition-colors"
+                      className="px-2.5 py-1 bg-indigo-950/50 border border-indigo-500/30 rounded-md text-[10px] font-mono text-indigo-200 font-bold hover:border-cyan-400 transition-colors"
                     >
                       #{kw}
                     </span>
@@ -345,20 +345,20 @@ export default function SecondaryAppModule() {
               </div>
 
               {/* Readability Formatted Output Display */}
-              <div className="p-4 bg-slate-900/40 rounded-xl border border-slate-800 text-xs text-slate-200 space-y-4 max-h-[380px] overflow-y-auto leading-relaxed font-sans">
+              <div className="p-4 bg-slate-950/40 backdrop-blur-md rounded-xl border border-white/10 text-xs text-slate-200 space-y-4 max-h-[380px] overflow-y-auto leading-relaxed font-sans">
                 <div className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-300">
                   {result.enrichedPrompt}
                 </div>
               </div>
             </motion.div>
           ) : (
-            <div className="h-full min-h-[360px] p-8 bg-slate-950/60 rounded-xl border border-dashed border-slate-800 flex flex-col items-center justify-center text-center space-y-4">
+            <div className="h-full min-h-[360px] p-8 bg-slate-950/30 backdrop-blur-md rounded-xl border border-dashed border-white/15 flex flex-col items-center justify-center text-center space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
                 <Cpu className="w-6 h-6 animate-pulse" />
               </div>
               <div className="space-y-1 max-w-sm">
                 <h4 className="text-xs font-bold uppercase tracking-widest text-slate-300">NEURAL SYNTHESIS ENGINE READY</h4>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
+                <p className="text-[11px] text-slate-400 leading-relaxed">
                   Enter a raw prompt or select a quick seed above to execute high-density enrichment and instant SEO Knowledge Graph cluster generation.
                 </p>
               </div>

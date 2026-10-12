@@ -28,10 +28,12 @@
   }
 }
 
-/* Photogenic Mirrored Chrome Outlines & Shimmer */
+/* Photogenic Mirrored Chrome Outlines & Translucent Glass Shimmer */
 .chrome-card {
   position: relative;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(2, 6, 23, 0.95) 100%);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.18) 0%, rgba(2, 6, 23, 0.25) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 0 30px rgba(0, 240, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
@@ -42,7 +44,7 @@
   inset: -1px;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.4), rgba(0, 240, 255, 0.2) 30%, rgba(139, 92, 246, 0.2) 70%, rgba(255, 255, 255, 0.3));
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(0, 240, 255, 0.2) 30%, rgba(139, 92, 246, 0.2) 70%, rgba(255, 255, 255, 0.25));
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -63,5 +65,3 @@
   background-size: 200% 100%;
   animation: chromeSweep 4s infinite linear;
 }
-
-

@@ -1,15 +1,99 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import StaticLogoBackground from './StaticLogoBackground';
+import { Sliders, Upload, RefreshCw, Eye, EyeOff, Zap, Sparkles } from 'lucide-react';
 
 interface CosmicUniverseBackgroundProps {
   showSideLabels?: boolean;
   className?: string;
+  defaultOpacity?: number;
 }
 
 export default function CosmicUniverseBackground({
-  showSideLabels = true,
-  className = ''
+  showSideLabels = false,
+  className = '',
+  defaultOpacity = 1.0
 }: CosmicUniverseBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // User customizable background controls with localStorage persistence
+  const [backgroundOpacity, setBackgroundOpacity] = useState<number>(() => {
+    const saved = localStorage.getItem('mindstorm_bg_opacity');
+    return saved !== null ? parseFloat(saved) : defaultOpacity;
+  });
+
+  const [customImageUrl, setCustomImageUrl] = useState<string | null>(() => {
+    return localStorage.getItem('mindstorm_custom_bg_url') || null;
+  });
+
+  const [showDnaHelix, setShowDnaHelix] = useState<boolean>(() => {
+    const saved = localStorage.getItem('mindstorm_show_dna');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  const [showLightbulb, setShowLightbulb] = useState<boolean>(() => {
+    const saved = localStorage.getItem('mindstorm_show_lightbulb');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  const [showControlPanel, setShowControlPanel] = useState<boolean>(false);
+  const [surgeTrigger, setSurgeTrigger] = useState<number>(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Handle custom image file upload
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const result = event.target?.result as string;
+        if (result) {
+          setCustomImageUrl(result);
+          try {
+            localStorage.setItem('mindstorm_custom_bg_url', result);
+          } catch (err) {
+            console.warn('Storage limit reached for local background image', err);
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleResetToDefault = () => {
+    setCustomImageUrl(null);
+    localStorage.removeItem('mindstorm_custom_bg_url');
+    setBackgroundOpacity(1.0);
+    localStorage.setItem('mindstorm_bg_opacity', '1.0');
+    setShowDnaHelix(true);
+    localStorage.setItem('mindstorm_show_dna', 'true');
+    setShowLightbulb(true);
+    localStorage.setItem('mindstorm_show_lightbulb', 'true');
+  };
+
+  const handleOpacityChange = (val: number) => {
+    setBackgroundOpacity(val);
+    localStorage.setItem('mindstorm_bg_opacity', val.toString());
+  };
+
+  const toggleDna = () => {
+    setShowDnaHelix(prev => {
+      const next = !prev;
+      localStorage.setItem('mindstorm_show_dna', String(next));
+      return next;
+    });
+  };
+
+  const toggleLightbulb = () => {
+    setShowLightbulb(prev => {
+      const next = !prev;
+      localStorage.setItem('mindstorm_show_lightbulb', String(next));
+      return next;
+    });
+  };
+
+  const triggerSurge = () => {
+    setSurgeTrigger(Date.now());
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -29,234 +113,320 @@ export default function CosmicUniverseBackground({
 
     window.addEventListener('resize', handleResize);
 
-    // Starfield particles
-    const starCount = 140;
+    // Subtle starfield particles (gentle stardust that doesn't block the background)
+    const starCount = 65;
     const stars = Array.from({ length: starCount }).map(() => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      size: Math.random() * 2 + 0.5,
-      alpha: Math.random(),
+      size: Math.random() * 1.5 + 0.5,
+      alpha: Math.random() * 0.5 + 0.2,
       speed: Math.random() * 0.015 + 0.005,
-      color: Math.random() > 0.4 ? '#00f0ff' : Math.random() > 0.3 ? '#ff9900' : Math.random() > 0.3 ? '#ec4899' : '#ffffff'
+      color: Math.random() > 0.5 ? '#00f0ff' : Math.random() > 0.3 ? '#fbbf24' : '#ffffff'
     }));
 
-    // Floating Formulas & Equations
-    const equations = [
-      'E = mc²',
-      '∫ Fx (dv/dsc)',
-      'Δv = v₂ - v₁',
-      'T = 2π√(l/g)',
-      'a² + b² = c²',
-      'f(x) = ∫₀^∞ e^(-x²)',
-      '∇ × B = μ₀J',
-      'iℏ ∂ψ/∂t = Ĥψ'
-    ];
-    const floatingFormulas = equations.map((eq, i) => ({
-      text: eq,
-      x: (i % 2 === 0 ? 0.08 : 0.88) * width + (Math.random() - 0.5) * 80,
-      y: (0.2 + (i * 0.1)) * height,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: (Math.random() - 0.5) * 0.3,
-      alpha: 0.4 + Math.random() * 0.4,
-      size: Math.random() * 3 + 12
-    }));
-
-    // Floating Musical Notes
-    const notes = ['♩', '♪', '♫', '♬', '𝄞'];
-    const floatingNotes = notes.map((n, i) => ({
-      symbol: n,
-      x: width * 0.75 + (i * 30) + Math.random() * 20,
-      y: height * 0.15 + (i * 25),
-      vy: -0.4 - Math.random() * 0.3,
-      vx: (Math.random() - 0.5) * 0.2,
-      alpha: 0.6 + Math.random() * 0.4
+    // Neural nodes inside modernized brain lightbulb
+    const neuralNodes = Array.from({ length: 18 }).map((_, i) => ({
+      angle: (i / 18) * Math.PI * 2,
+      dist: Math.random() * 22 + 6,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
+      color: i % 3 === 0 ? '#00f0ff' : i % 3 === 1 ? '#818cf8' : '#fbbf24',
+      size: Math.random() * 1.8 + 1.2,
+      pulse: Math.random() * Math.PI
     }));
 
     let time = 0;
+    let surgeEnergy = 0;
 
     const render = () => {
-      time += 0.015;
+      time += 0.016;
+      // Complete clear - 100% transparent canvas so static background shines through with ZERO obstruction
       ctx.clearRect(0, 0, width, height);
 
-      // Deep Space Cosmic Background Gradient
-      const spaceGrad = ctx.createRadialGradient(width / 2, height / 2, 50, width / 2, height / 2, Math.max(width, height) * 0.8);
-      spaceGrad.addColorStop(0, '#0a0d1f');
-      spaceGrad.addColorStop(0.3, '#060918');
-      spaceGrad.addColorStop(0.7, '#03050d');
-      spaceGrad.addColorStop(1, '#010206');
-      ctx.fillStyle = spaceGrad;
-      ctx.fillRect(0, 0, width, height);
+      // Decay surge
+      if (surgeEnergy > 0.01) {
+        surgeEnergy *= 0.94;
+      } else {
+        surgeEnergy = 0;
+      }
 
-      // Cosmic Nebulae glowing clouds
-      const nebula1 = ctx.createRadialGradient(width * 0.25, height * 0.35, 10, width * 0.25, height * 0.35, width * 0.35);
-      nebula1.addColorStop(0, 'rgba(0, 240, 255, 0.08)');
-      nebula1.addColorStop(0.5, 'rgba(139, 92, 246, 0.05)');
-      nebula1.addColorStop(1, 'transparent');
-      ctx.fillStyle = nebula1;
-      ctx.fillRect(0, 0, width, height);
-
-      const nebula2 = ctx.createRadialGradient(width * 0.75, height * 0.4, 10, width * 0.75, height * 0.4, width * 0.35);
-      nebula2.addColorStop(0, 'rgba(236, 72, 153, 0.07)');
-      nebula2.addColorStop(0.5, 'rgba(255, 153, 0, 0.04)');
-      nebula2.addColorStop(1, 'transparent');
-      ctx.fillStyle = nebula2;
-      ctx.fillRect(0, 0, width, height);
-
-      // Twinkling Starfield
+      // 1. Subtle Twinkling Ambient Stardust (Unobtrusive)
       for (const star of stars) {
-        star.alpha += Math.sin(time * star.speed * 10) * 0.01;
+        star.alpha += Math.sin(time * star.speed * 10) * 0.008;
+        const currentAlpha = Math.max(0.1, Math.min(0.65, star.alpha));
         ctx.fillStyle = star.color;
-        ctx.globalAlpha = Math.max(0.1, Math.min(1, star.alpha));
+        ctx.globalAlpha = currentAlpha;
         ctx.beginPath();
         ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      // Draw Floating DNA Double Helix on Left
-      if (width > 768) {
-        const dnaX = width * 0.12;
-        const dnaTop = height * 0.15;
-        const dnaHeight = height * 0.65;
-        const strandPoints = 28;
+      // 2. ANIMATED DNA DOUBLE HELIX ON THE SIDES (Left and Right margins)
+      if (showDnaHelix && width > 640) {
+        const strandPoints = 38;
+        const dnaTop = height * 0.08;
+        const dnaHeight = height * 0.82;
 
-        for (let i = 0; i < strandPoints; i++) {
-          const progress = i / strandPoints;
-          const y = dnaTop + progress * dnaHeight;
-          const phase = time * 1.5 + progress * Math.PI * 4;
-          const amplitude = Math.sin(phase) * 35;
+        const drawSideHelix = (centerX: number, phaseOffset: number, label: string) => {
+          for (let i = 0; i < strandPoints; i++) {
+            const progress = i / strandPoints;
+            const y = dnaTop + progress * dnaHeight;
+            const phase = time * 2.2 + progress * Math.PI * 5.4 + phaseOffset;
+            const amplitude = Math.sin(phase) * 34;
 
-          const x1 = dnaX + amplitude;
-          const x2 = dnaX - amplitude;
-          const z1 = Math.cos(phase);
-          const z2 = -z1;
+            const x1 = centerX + amplitude;
+            const x2 = centerX - amplitude;
+            const z1 = Math.cos(phase); // 3D depth
 
-          // Connecting Base Pairs
-          if (i % 2 === 0) {
+            // Hydrogen bond connection rung
             ctx.beginPath();
             ctx.moveTo(x1, y);
             ctx.lineTo(x2, y);
-            ctx.strokeStyle = `rgba(0, 240, 255, ${0.15 + (z1 + 1) * 0.15})`;
-            ctx.lineWidth = 1.2;
+            const bondAlpha = 0.2 + (z1 + 1) * 0.28;
+            ctx.strokeStyle = i % 2 === 0 ? `rgba(0, 240, 255, ${bondAlpha})` : `rgba(251, 191, 36, ${bondAlpha})`;
+            ctx.lineWidth = 1.4;
             ctx.stroke();
+
+            // Traveling nucleotide energy pulse
+            const pulsePhase = (time * 3 - progress * 8) % (Math.PI * 2);
+            const isPulseActive = Math.cos(pulsePhase) > 0.85;
+
+            // Strand A (Quantum Cyan Nucleotide)
+            ctx.beginPath();
+            const r1 = Math.max(2.2, 3.6 + z1 * 1.8 + (isPulseActive ? 1.2 : 0));
+            ctx.arc(x1, y, r1, 0, Math.PI * 2);
+            ctx.fillStyle = z1 > 0 ? (isPulseActive ? '#ffffff' : '#00f0ff') : '#0284c7';
+            ctx.shadowColor = '#00f0ff';
+            ctx.shadowBlur = z1 > 0 ? (isPulseActive ? 18 : 10) : 2;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Strand B (Quantum Amber / Gold Nucleotide)
+            ctx.beginPath();
+            const r2 = Math.max(2.2, 3.6 - z1 * 1.8 + (isPulseActive ? 1.2 : 0));
+            ctx.arc(x2, y, r2, 0, Math.PI * 2);
+            ctx.fillStyle = z1 < 0 ? (isPulseActive ? '#ffffff' : '#fbbf24') : '#d97706';
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = z1 < 0 ? (isPulseActive ? 18 : 10) : 2;
+            ctx.fill();
+            ctx.shadowBlur = 0;
           }
 
-          // Node 1 (Strand A - Cyan)
-          ctx.beginPath();
-          ctx.arc(x1, y, Math.max(1, 2.5 + z1 * 1.2), 0, Math.PI * 2);
-          ctx.fillStyle = z1 > 0 ? '#00f0ff' : '#0284c7';
-          ctx.shadowColor = '#00f0ff';
-          ctx.shadowBlur = z1 > 0 ? 8 : 2;
-          ctx.fill();
-          ctx.shadowBlur = 0;
+          // Subtle side helix label
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, centerX, dnaTop - 12);
+        };
 
-          // Node 2 (Strand B - Magenta/Amber)
-          ctx.beginPath();
-          ctx.arc(x2, y, Math.max(1, 2.5 + z2 * 1.2), 0, Math.PI * 2);
-          ctx.fillStyle = z2 > 0 ? '#ff9900' : '#d97706';
-          ctx.shadowColor = '#ff9900';
-          ctx.shadowBlur = z2 > 0 ? 8 : 2;
-          ctx.fill();
-          ctx.shadowBlur = 0;
-        }
+        // Left Side Double Helix (docked safely in margin)
+        const leftX = Math.min(width * 0.05, 80);
+        drawSideHelix(leftX, 0, '🧬 HELIX • L');
+
+        // Right Side Double Helix (docked safely in margin)
+        const rightX = width - Math.min(width * 0.05, 80);
+        drawSideHelix(rightX, Math.PI / 2, '🧬 HELIX • R');
       }
 
-      // Draw Floating Wireframe Globe on Right
-      if (width > 768) {
-        const globeX = width * 0.88;
-        const globeY = height * 0.35;
-        const globeR = 75;
+      // 3. MODERNIZED BRAIN LIGHTBULB (High-Tech Cognitive Core)
+      if (showLightbulb && width > 768) {
+        // Positioned gracefully at top-right quadrant
+        const bulbX = width > 1280 ? width * 0.88 : width - 95;
+        const bulbY = height * 0.20;
+        const bulbScale = 0.62;
 
-        // Globe boundary circle
+        ctx.save();
+        ctx.translate(bulbX, bulbY);
+        ctx.scale(bulbScale, bulbScale);
+
+        // A. Modern Holographic Quantum Aura
+        const pulse = 0.25 + Math.sin(time * 3.5) * 0.12 + surgeEnergy * 0.5;
+        const auraGrad = ctx.createRadialGradient(0, -30, 10, 0, -30, 120);
+        auraGrad.addColorStop(0, `rgba(0, 240, 255, ${pulse * 0.6})`);
+        auraGrad.addColorStop(0.4, `rgba(129, 140, 248, ${pulse * 0.4})`);
+        auraGrad.addColorStop(0.7, `rgba(251, 191, 36, ${pulse * 0.25})`);
+        auraGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = auraGrad;
         ctx.beginPath();
-        ctx.arc(globeX, globeY, globeR, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.25)';
+        ctx.arc(0, -30, 120, 0, Math.PI * 2);
+        ctx.fill();
+
+        // B. Modernized Aerospace Cyber-Titanium Base (Replacing antique brass Edison screw)
+        const baseY = 42;
+        const baseWidth = 44;
+        const baseHeight = 36;
+
+        // Brushed titanium chassis
+        const baseGrad = ctx.createLinearGradient(-baseWidth / 2, baseY, baseWidth / 2, baseY + baseHeight);
+        baseGrad.addColorStop(0, '#0f172a');
+        baseGrad.addColorStop(0.3, '#334155');
+        baseGrad.addColorStop(0.7, '#1e293b');
+        baseGrad.addColorStop(1, '#090d16');
+
+        ctx.fillStyle = baseGrad;
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-baseWidth / 2, baseY, baseWidth, baseHeight, [4, 4, 10, 10]);
+        ctx.fill();
+        ctx.stroke();
+
+        // Micro-cooling cyber vents & LED status bus
+        for (let v = 0; v < 3; v++) {
+          const vy = baseY + 8 + v * 9;
+          ctx.beginPath();
+          ctx.moveTo(-baseWidth / 2 + 6, vy);
+          ctx.lineTo(baseWidth / 2 - 6, vy);
+          ctx.strokeStyle = v === 1 ? '#00f0ff' : 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Magnetic Levitation Collar Ring
+        ctx.beginPath();
+        ctx.ellipse(0, baseY, baseWidth / 2 + 4, 6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.35)';
+        ctx.fill();
+        ctx.strokeStyle = '#00f0ff';
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // C. Modernized Crystal Quantum Capsule Contour
+        ctx.beginPath();
+        ctx.moveTo(-18, baseY);
+        // Aerodynamic laser-cut curves
+        ctx.bezierCurveTo(-34, 18, -68, -10, -68, -48);
+        ctx.arc(0, -48, 68, Math.PI, 0, false);
+        ctx.bezierCurveTo(68, -10, 34, 18, 18, baseY);
+        ctx.closePath();
+
+        // Multi-refractive glass fill
+        const glassGrad = ctx.createLinearGradient(0, -116, 0, baseY);
+        glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+        glassGrad.addColorStop(0.3, 'rgba(0, 240, 255, 0.08)');
+        glassGrad.addColorStop(0.7, 'rgba(129, 140, 248, 0.05)');
+        glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+        ctx.fillStyle = glassGrad;
+        ctx.fill();
+
+        // Holographic crystal rim stroke with neon luminescence
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 18 + surgeEnergy * 25;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Secondary inner prismatic edge
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
         ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // D. Modernized 3D Neural Brain Cortex (Sculpted biological lobes & quantum synapsing)
+        const brainY = -48;
+
+        // Left Cerebral Hemisphere (Cyan Logic Core)
+        ctx.beginPath();
+        ctx.ellipse(-16, brainY, 20, 28, -0.25, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
+        ctx.fill();
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 1.6;
         ctx.shadowColor = '#00f0ff';
         ctx.shadowBlur = 10;
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        // Latitude lines
-        for (let lat = -60; lat <= 60; lat += 30) {
-          const latRad = (lat * Math.PI) / 180;
-          const r = globeR * Math.cos(latRad);
-          const y = globeY + globeR * Math.sin(latRad);
+        // Right Cerebral Hemisphere (Electric Violet Creative Core)
+        ctx.beginPath();
+        ctx.ellipse(16, brainY, 20, 28, 0.25, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(129, 140, 248, 0.22)';
+        ctx.fill();
+        ctx.strokeStyle = '#818cf8';
+        ctx.lineWidth = 1.6;
+        ctx.shadowColor = '#818cf8';
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
 
+        // Sulcal convolutions inside lobes (Brain folds)
+        ctx.beginPath();
+        ctx.moveTo(-24, brainY - 10);
+        ctx.bezierCurveTo(-14, brainY - 14, -8, brainY + 4, -18, brainY + 12);
+        ctx.moveTo(24, brainY - 10);
+        ctx.bezierCurveTo(14, brainY - 14, 8, brainY + 4, 18, brainY + 12);
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.7)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Central Quantum Photon Emitter (Center Core of Intelligence)
+        ctx.beginPath();
+        const coreRadius = 9 + Math.sin(time * 5) * 2 + surgeEnergy * 6;
+        ctx.arc(0, brainY, coreRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 20 + surgeEnergy * 20;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Interconnected Neural Synapse Graph
+        for (let i = 0; i < neuralNodes.length; i++) {
+          const node = neuralNodes[i];
+          node.pulse += 0.05;
+          const nodeX = Math.cos(node.angle + time * 0.8) * (node.dist + Math.sin(node.pulse) * 4);
+          const nodeY = brainY + Math.sin(node.angle + time * 0.8) * (node.dist * 0.8 + Math.cos(node.pulse) * 4);
+
+          // Synaptic node point
           ctx.beginPath();
-          ctx.ellipse(globeX, y, r, r * 0.3, 0, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.15)';
-          ctx.stroke();
-        }
+          ctx.arc(nodeX, nodeY, node.size + (surgeEnergy > 0.1 ? 1 : 0), 0, Math.PI * 2);
+          ctx.fillStyle = node.color;
+          ctx.shadowColor = node.color;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.shadowBlur = 0;
 
-        // Longitude lines rotating
-        for (let lon = 0; lon < 180; lon += 45) {
-          const lonRad = ((lon + time * 20) * Math.PI) / 180;
-          const rx = Math.abs(Math.sin(lonRad)) * globeR;
-
-          ctx.beginPath();
-          ctx.ellipse(globeX, globeY, rx, globeR, 0, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.18)';
-          ctx.stroke();
-        }
-
-        // Pulsing circuit nodes on globe
-        const continentNodes = [
-          { lat: 20, lon: 40 },
-          { lat: -15, lon: 120 },
-          { lat: 45, lon: 200 },
-          { lat: -30, lon: 300 }
-        ];
-        for (const node of continentNodes) {
-          const lonRad = ((node.lon + time * 20) * Math.PI) / 180;
-          const latRad = (node.lat * Math.PI) / 180;
-          const nx = globeX + globeR * Math.cos(latRad) * Math.sin(lonRad);
-          const ny = globeY + globeR * Math.sin(latRad);
-          const nz = Math.cos(latRad) * Math.cos(lonRad);
-
-          if (nz > 0) {
+          // Synaptic firing connection to photon core
+          if (i % 2 === 0) {
             ctx.beginPath();
-            ctx.arc(nx, ny, 3, 0, Math.PI * 2);
-            ctx.fillStyle = '#ff9900';
-            ctx.shadowColor = '#ff9900';
-            ctx.shadowBlur = 8;
-            ctx.fill();
-            ctx.shadowBlur = 0;
+            ctx.moveTo(nodeX, nodeY);
+            ctx.lineTo(0, brainY);
+            ctx.strokeStyle = `rgba(0, 240, 255, ${0.15 + Math.sin(time * 4 + i) * 0.25})`;
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
           }
         }
-      }
 
-      // Draw Floating Math Formulas
-      if (width > 640) {
-        ctx.font = '12px "JetBrains Mono", monospace';
-        for (const f of floatingFormulas) {
-          f.x += f.vx;
-          f.y += f.vy;
-          if (f.x < width * 0.02 || f.x > width * 0.95) f.vx *= -1;
-          if (f.y < height * 0.1 || f.y > height * 0.9) f.vy *= -1;
+        // Dynamic High-Velocity Synaptic Spark Bursts
+        for (let s = 0; s < 6; s++) {
+          const sparkAngle = time * 3.8 + (s * Math.PI * 2) / 6;
+          const sparkDist = 34 + Math.sin(time * 8 + s) * 14 + surgeEnergy * 28;
+          const sx = Math.cos(sparkAngle) * sparkDist;
+          const sy = brainY + Math.sin(sparkAngle) * (sparkDist * 0.85);
 
-          ctx.fillStyle = '#ff9900';
-          ctx.globalAlpha = Math.sin(time + f.y) * 0.25 + 0.35;
-          ctx.fillText(f.text, f.x, f.y);
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = s % 2 === 0 ? '#00f0ff' : '#fbbf24';
+          ctx.shadowColor = s % 2 === 0 ? '#00f0ff' : '#fbbf24';
+          ctx.shadowBlur = 14;
+          ctx.fill();
+          ctx.shadowBlur = 0;
         }
-        ctx.globalAlpha = 1;
-      }
 
-      // Draw Floating Musical Notes
-      if (width > 640) {
-        ctx.font = '18px serif';
-        for (const n of floatingNotes) {
-          n.y += n.vy;
-          n.x += n.vx;
-          if (n.y < height * 0.05) {
-            n.y = height * 0.45;
-            n.x = width * 0.75 + Math.random() * 80;
-          }
-          ctx.fillStyle = '#f59e0b';
-          ctx.globalAlpha = n.alpha * (0.4 + Math.sin(time * 2 + n.y) * 0.3);
-          ctx.fillText(n.symbol, n.x, n.y);
-        }
-        ctx.globalAlpha = 1;
+        ctx.restore();
+
+        // Modern Cyber HUD Label
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#00f0ff';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡ QUANTUM COGNITIVE CORE', bulbX, bulbY - 60);
+
+        ctx.font = '8px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillText('SYNAPTIC SYNTHESIS • ACTIVE', bulbX, bulbY - 48);
       }
 
       animationFrameId = requestAnimationFrame(render);
@@ -268,39 +438,145 @@ export default function CosmicUniverseBackground({
       window.removeEventListener('resize', handleResize);
       cancelAnimationFrame(animationFrameId);
     };
-  }, []);
+  }, [showDnaHelix, showLightbulb, surgeTrigger]);
 
   return (
     <div className={`fixed inset-0 pointer-events-none z-0 overflow-hidden ${className}`}>
-      {/* Canvas for dynamic stars, DNA, globe & floating formulas */}
-      <canvas ref={canvasRef} className="w-full h-full block" />
+      {/* Static Logo Background - The attached image shining brilliantly with 100% clarity */}
+      <StaticLogoBackground 
+        opacity={backgroundOpacity} 
+        customImageUrl={customImageUrl} 
+      />
 
-      {/* Floating Side Ambient Labels mirroring the picture */}
-      {showSideLabels && (
-        <div className="hidden xl:flex justify-between items-center inset-x-8 top-1/2 -translate-y-1/2 absolute pointer-events-none z-10 px-6">
-          {/* Left Text */}
-          <div className="max-w-[200px] text-left space-y-1 bg-slate-950/40 backdrop-blur-sm p-4 rounded-xl border border-cyan-500/20 shadow-[0_0_20px_rgba(0,240,255,0.15)]">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-400 block font-bold">CORE GENOME</span>
-            <h3 className="text-sm font-black tracking-tight text-white leading-snug drop-shadow-[0_0_10px_rgba(0,240,255,0.5)] uppercase">
-              THE EXPANDING UNIVERSE OF MIND
-            </h3>
-            <p className="text-[9px] font-mono text-slate-400 leading-tight">
-              ∫ Fx (dv/dsc) • DNA Strand Mapping • Quantum Algorithms
-            </p>
-          </div>
+      {/* Interactive & Animated Canvas (Starfield, Dual Side DNA Helixes, Modernized Brain Lightbulb Core) */}
+      <canvas ref={canvasRef} className="w-full h-full block relative z-10" />
 
-          {/* Right Text */}
-          <div className="max-w-[220px] text-right space-y-1 bg-slate-950/40 backdrop-blur-sm p-4 rounded-xl border border-amber-500/20 shadow-[0_0_20px_rgba(255,153,0,0.15)]">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-amber-400 block font-bold">GLOBAL MATRIX</span>
-            <h3 className="text-sm font-black tracking-tight text-white leading-snug drop-shadow-[0_0_10px_rgba(255,153,0,0.5)] uppercase">
-              NEURAL SYNTHESIS OF ALL KNOWLEDGE
-            </h3>
-            <p className="text-[9px] font-mono text-slate-400 leading-tight">
-              ♫ Staff Harmonics • Circuit Globe • Sacred Geometry
-            </p>
+      {/* Ambient Quick FX / Background Control Widget */}
+      <div className="fixed bottom-4 right-4 z-40 pointer-events-auto">
+        {!showControlPanel ? (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={triggerSurge}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/70 hover:bg-cyan-950/80 text-cyan-300 border border-cyan-500/40 backdrop-blur-md text-[11px] font-mono transition-all shadow-lg hover:shadow-[0_0_20px_rgba(0,240,255,0.4)]"
+              title="Trigger Synaptic Surge in Modernized Brain Core"
+            >
+              <Zap className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+              <span>Synaptic Pulse</span>
+            </button>
+            <button
+              onClick={() => setShowControlPanel(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/70 hover:bg-slate-900/80 text-slate-300 hover:text-cyan-400 border border-slate-700/60 backdrop-blur-md text-[11px] font-mono transition-all shadow-lg hover:border-cyan-500/50"
+              title="Adjust Static Logo Background & Animated Layers"
+            >
+              <Sliders className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Visual FX</span>
+            </button>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="w-72 p-4 rounded-2xl bg-slate-950/85 border border-cyan-500/40 backdrop-blur-xl shadow-2xl space-y-3.5 text-xs text-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+              <span className="font-black text-cyan-400 font-mono flex items-center gap-1.5 uppercase text-[11px]">
+                <Sparkles className="w-3.5 h-3.5" /> Visual FX Controls
+              </span>
+              <button
+                onClick={() => setShowControlPanel(false)}
+                className="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-slate-800"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Static Background Opacity Slider */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] font-mono">
+                <span className="text-slate-300">Static Background Opacity</span>
+                <span className="text-amber-400 font-bold">{Math.round(backgroundOpacity * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0.2"
+                max="1.0"
+                step="0.05"
+                value={backgroundOpacity}
+                onChange={(e) => handleOpacityChange(parseFloat(e.target.value))}
+                className="w-full accent-amber-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+              />
+            </div>
+
+            {/* Toggles for Animated Layers */}
+            <div className="space-y-2 pt-1 border-t border-slate-800/80">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] flex items-center gap-1.5">
+                  🧬 <span>DNA Helix on Sides</span>
+                </span>
+                <button
+                  onClick={toggleDna}
+                  className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 transition-all ${
+                    showDnaHelix
+                      ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300'
+                      : 'bg-slate-900 border-slate-800 text-slate-500'
+                  }`}
+                >
+                  {showDnaHelix ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  <span className="text-[10px] font-bold">{showDnaHelix ? 'ACTIVE' : 'OFF'}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] flex items-center gap-1.5">
+                  💡 <span>Modern Brain Core</span>
+                </span>
+                <button
+                  onClick={toggleLightbulb}
+                  className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 transition-all ${
+                    showLightbulb
+                      ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+                      : 'bg-slate-900 border-slate-800 text-slate-500'
+                  }`}
+                >
+                  {showLightbulb ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  <span className="text-[10px] font-bold">{showLightbulb ? 'ACTIVE' : 'OFF'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Synaptic Surge button */}
+            <button
+              onClick={triggerSurge}
+              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-amber-500/20 border border-cyan-500/40 text-cyan-300 hover:text-white flex items-center justify-center gap-2 text-xs font-bold transition-all shadow-md"
+            >
+              <Zap className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+              <span>Fire Synaptic Surge</span>
+            </button>
+
+            {/* Upload or Reset Custom Image */}
+            <div className="pt-2 border-t border-slate-800/80 space-y-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full py-1.5 px-3 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white flex items-center justify-center gap-1.5 text-[11px] transition-all"
+              >
+                <Upload className="w-3 h-3 text-cyan-400" />
+                <span>Upload Custom Image</span>
+              </button>
+
+              <button
+                onClick={handleResetToDefault}
+                className="w-full py-1 px-2 rounded bg-slate-900/60 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-cyan-300 text-[10px] flex items-center justify-center gap-1 transition-all"
+              >
+                <RefreshCw className="w-2.5 h-2.5 text-cyan-400" />
+                <span>Reset to Attached MindStorm Logo</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

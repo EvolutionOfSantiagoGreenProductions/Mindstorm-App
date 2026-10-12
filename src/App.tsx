@@ -51,6 +51,7 @@ import {
 import CosmicUniverseBackground from './components/CosmicUniverseBackground';
 import BrainstormVisualizer from './engine/BrainstormVisualizer';
 import DocsView from './components/DocsView';
+import TaskManager from './components/TaskManager';
 
 
 export default function App() {
@@ -82,7 +83,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-[#F5F5F5] font-sans selection:bg-blue-500/30">
+    <div className="min-h-screen bg-transparent text-[#F5F5F5] font-sans selection:bg-cyan-500/30 relative">
+      {/* Persistent Static Logo Background & Animated Helixes & Modernized Brain Core */}
+      <CosmicUniverseBackground />
+
       <AnimatePresence mode="wait">
         {currentView === 'landing' && (
           <LandingView key="landing" onGetStarted={handleStart} user={user} />
@@ -235,7 +239,7 @@ function HelpAssistant() {
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="mb-4 w-80 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl overflow-hidden flex flex-col h-[450px]"
+            className="mb-4 w-80 bg-slate-950/85 backdrop-blur-xl border border-white/15 rounded-xl shadow-2xl overflow-hidden flex flex-col h-[450px]"
           >
             <div className="p-4 bg-indigo-600 flex justify-between items-center">
               <div className="flex items-center gap-2">
@@ -296,7 +300,7 @@ function HelpAssistant() {
             </div>
 
             {/* Input Footer */}
-            <div className="p-3 border-t border-slate-800 bg-slate-950 space-y-2">
+            <div className="p-3 border-t border-white/10 bg-slate-950/80 backdrop-blur-md space-y-2">
               {isListening && (
                 <div className="text-[10px] text-indigo-400 font-bold uppercase tracking-widest animate-pulse flex items-center gap-2">
                   <Mic className="w-3 h-3" /> Listening...
@@ -362,10 +366,8 @@ function LandingView({ onGetStarted, user }: { onGetStarted: () => void, user: a
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="relative overflow-hidden min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-cyan-500/30"
+      className="relative overflow-hidden min-h-screen flex flex-col bg-transparent text-slate-100 selection:bg-cyan-500/30"
     >
-      {/* Cosmic Starfield & DNA/Globe/Music Canvas Background */}
-      <CosmicUniverseBackground showSideLabels={true} />
 
       {/* Navigation */}
       <nav className="relative z-20 flex justify-between items-center px-6 py-6 max-w-7xl mx-auto w-full">
@@ -417,7 +419,7 @@ function LandingView({ onGetStarted, user }: { onGetStarted: () => void, user: a
             initial={{ opacity: 0, x: -30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 }}
-            className="lg:col-span-3 p-5 rounded-2xl bg-slate-950/80 border border-cyan-500/30 shadow-[0_0_30px_rgba(0,240,255,0.15)] space-y-4 backdrop-blur-md"
+            className="lg:col-span-3 p-5 rounded-2xl bg-slate-950/25 border border-cyan-500/30 shadow-[0_0_30px_rgba(0,240,255,0.15)] space-y-4 backdrop-blur-md"
           >
             <div className="flex items-center gap-2.5 text-cyan-400 border-b border-cyan-500/20 pb-3">
               <div className="w-7 h-7 rounded-lg bg-cyan-500/20 flex items-center justify-center font-mono font-bold text-xs">🧬</div>
@@ -468,7 +470,7 @@ function LandingView({ onGetStarted, user }: { onGetStarted: () => void, user: a
             initial={{ opacity: 0, x: 30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.4 }}
-            className="lg:col-span-3 p-5 rounded-2xl bg-slate-950/80 border border-amber-500/30 shadow-[0_0_30px_rgba(255,153,0,0.15)] space-y-4 backdrop-blur-md"
+            className="lg:col-span-3 p-5 rounded-2xl bg-slate-950/25 border border-amber-500/30 shadow-[0_0_30px_rgba(255,153,0,0.15)] space-y-4 backdrop-blur-md"
           >
             <div className="flex items-center gap-2.5 text-amber-400 border-b border-amber-500/20 pb-3">
               <div className="w-7 h-7 rounded-lg bg-amber-500/20 flex items-center justify-center font-mono font-bold text-xs">𝄞</div>
@@ -523,16 +525,14 @@ function AppShell({
   const { sessions } = useChat(user?.uid, activeSessionId);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-200 relative">
-      {/* Cosmic Background throughout entire interactive app */}
-      <CosmicUniverseBackground showSideLabels={false} />
+    <div className="flex h-screen overflow-hidden bg-transparent text-slate-200 relative">
       {/* Sidebar: Left */}
       <motion.aside
         initial={false}
         animate={{ width: isSidebarOpen ? 256 : 0, opacity: isSidebarOpen ? 1 : 0 }}
-        className="w-64 flex-none border-r border-slate-800 bg-slate-900/50 flex flex-col transition-all duration-300"
+        className="w-64 flex-none border-r border-white/10 bg-slate-950/30 backdrop-blur-md flex flex-col transition-all duration-300 z-20"
       >
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div className="p-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
              <div className="w-8 h-8 bg-indigo-600 rounded flex items-center justify-center shadow-[0_0_15px_rgba(79,70,229,0.4)]">
               <Zap className="w-5 h-5 text-white" />
@@ -599,7 +599,7 @@ function AppShell({
           </section>
         </div>
 
-        <div className="p-4 border-t border-slate-800 bg-slate-950">
+        <div className="p-4 border-t border-white/10 bg-slate-950/30">
           <div className="flex items-center gap-3 mb-4">
              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-[10px] font-bold text-white shadow-lg overflow-hidden">
                 {user?.photoURL ? <img src={user.photoURL} alt="" /> : 'US'}
@@ -626,7 +626,7 @@ function AppShell({
 
       {/* Main Workspace */}
       <main className="flex-1 flex flex-col relative overflow-hidden">
-        <header className="h-14 flex items-center justify-between px-6 border-b border-slate-800 bg-slate-950/80 backdrop-blur-md z-20">
+        <header className="h-14 flex items-center justify-between px-6 border-b border-white/10 bg-slate-950/25 backdrop-blur-md z-20">
           <div className="flex items-center gap-6">
             {!isSidebarOpen && (
               <button onClick={() => setIsSidebarOpen(true)} className="p-1 hover:bg-slate-800 rounded text-indigo-500 mr-2">
@@ -661,13 +661,13 @@ function AppShell({
       </main>
 
       {/* Sidebar: Right (Diagnostics) */}
-      <aside className="w-72 flex-none border-l border-slate-800 bg-slate-900/30 hidden lg:flex flex-col overflow-hidden">
-        <div className="p-4 border-b border-slate-800">
-           <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Engine Diagnostics</h2>
+      <aside className="w-72 flex-none border-l border-white/10 bg-slate-950/25 backdrop-blur-md hidden lg:flex flex-col overflow-hidden z-20">
+        <div className="p-4 border-b border-white/10">
+           <h2 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Engine Diagnostics</h2>
         </div>
         <div className="flex-1 p-4 space-y-6 overflow-y-auto">
           {/* Performance Metric */}
-          <div className="bg-slate-800/40 border border-slate-700/50 rounded-lg p-4">
+          <div className="bg-slate-950/30 backdrop-blur-md border border-white/10 rounded-lg p-4">
             <p className="text-[10px] text-slate-500 uppercase font-bold mb-1">Synthesis Speed</p>
             <div className="flex items-end gap-2">
               <span className="text-3xl font-mono font-bold text-indigo-400">+80%</span>
@@ -747,6 +747,9 @@ function DashboardView({ onNewChat, onSelectSession, userId }: { onNewChat: () =
         }} 
       />
 
+      {/* Task Manager Module */}
+      <TaskManager />
+
       {/* Knowledge Base History */}
       <div className="chrome-card rounded-2xl p-6 shadow-2xl relative overflow-hidden">
         <div className="flex items-center justify-between mb-6">
@@ -758,12 +761,12 @@ function DashboardView({ onNewChat, onSelectSession, userId }: { onNewChat: () =
         </div>
         <div className="space-y-2.5">
           {sessions.length === 0 ? (
-            <div className="text-center py-10 text-slate-500 font-mono text-[10px] uppercase tracking-widest bg-slate-950/50 rounded-xl border border-slate-800">
+            <div className="text-center py-10 text-slate-400 font-mono text-[10px] uppercase tracking-widest bg-slate-950/30 backdrop-blur-md rounded-xl border border-white/10">
               No active session streams logged in neural memory.
             </div>
           ) : (
             sessions.slice(0, 8).map(session => (
-              <div key={session.id} className="flex items-center justify-between p-3.5 bg-slate-900/60 rounded-xl border border-slate-800/80 hover:border-cyan-500/40 transition-all group">
+              <div key={session.id} className="flex items-center justify-between p-3.5 bg-slate-950/30 backdrop-blur-md rounded-xl border border-white/10 hover:border-cyan-500/40 transition-all group">
                 <div className="flex items-center gap-4">
                   <div className="w-9 h-9 rounded-lg bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-slate-400 group-hover:text-cyan-400 group-hover:border-cyan-500/40 transition-all">
                     <Layers className="w-4 h-4" />
@@ -990,7 +993,7 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
   };
 
   return (
-    <div className="flex flex-col h-full bg-slate-950 relative">
+    <div className="flex flex-col h-full bg-transparent relative">
       {/* Hidden File Inputs */}
       <input 
         type="file" 
@@ -1070,12 +1073,12 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
                 
                 <div className={`p-5 rounded-2xl border text-sm leading-relaxed shadow-xl ${
                   m.role === 'user' 
-                    ? 'bg-gradient-to-r from-slate-900 to-indigo-950 border-indigo-500/30 text-slate-100 rounded-tr-none' 
-                    : 'bg-slate-900/90 border-slate-800 text-slate-200 rounded-tl-none backdrop-blur-md'
+                    ? 'bg-indigo-950/40 border-indigo-500/40 text-slate-100 rounded-tr-none backdrop-blur-md' 
+                    : 'bg-slate-950/35 border-white/10 text-slate-200 rounded-tl-none backdrop-blur-md'
                 }`}>
                   {/* File Attachment Chip in User Message */}
                   {m.attachment && (
-                    <div className="mb-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-cyan-500/40 text-cyan-300 font-mono text-xs font-bold shadow-inner">
+                    <div className="mb-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/60 backdrop-blur-sm border border-cyan-500/40 text-cyan-300 font-mono text-xs font-bold shadow-inner">
                       {m.attachment.type === 'video' ? <FileVideo className="w-4 h-4 text-cyan-400" /> : <FileText className="w-4 h-4 text-amber-400" />}
                       <span>{m.attachment.name}</span>
                       <span className="text-[9px] opacity-60">({m.attachment.sizeFormatted})</span>
@@ -1156,11 +1159,11 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
       </div>
 
       {/* Input Area */}
-      <div className="p-4 sm:p-6 relative bg-slate-950 border-t border-slate-800">
+      <div className="p-4 sm:p-6 relative bg-slate-950/25 backdrop-blur-md border-t border-white/10">
         <div className="max-w-4xl mx-auto space-y-3">
           {/* Active File Attachment Chip */}
           {attachedFile && (
-            <div className="flex items-center justify-between p-2.5 px-4 rounded-xl bg-slate-900 border border-cyan-500/50 text-cyan-300 text-xs font-mono font-bold shadow-lg">
+            <div className="flex items-center justify-between p-2.5 px-4 rounded-xl bg-slate-950/50 backdrop-blur-sm border border-cyan-500/50 text-cyan-300 text-xs font-mono font-bold shadow-lg">
               <div className="flex items-center gap-2">
                 {attachedFileType === 'video' ? <FileVideo className="w-4 h-4 text-cyan-400 animate-pulse" /> : <FileText className="w-4 h-4 text-amber-400 animate-pulse" />}
                 <span>ATTACHED {attachedFileType?.toUpperCase()}: <span className="text-white">{attachedFile.name}</span></span>
@@ -1172,7 +1175,7 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
             </div>
           )}
 
-          <div className="bg-slate-900 border border-slate-700/60 rounded-2xl p-2.5 shadow-2xl backdrop-blur-xl">
+          <div className="bg-slate-950/35 border border-white/15 rounded-2xl p-2.5 shadow-2xl backdrop-blur-xl">
              <div className="flex items-center justify-between mb-2 px-2">
                 <div className="flex gap-2 items-center">
                   <span className="text-[9px] bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider shadow-sm">
@@ -1203,7 +1206,7 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
                 </div>
              </div>
 
-             <div className="flex items-center gap-2 bg-slate-950 rounded-xl p-2 border border-slate-800 focus-within:border-indigo-500/50 transition-all">
+             <div className="flex items-center gap-2 bg-slate-950/40 rounded-xl p-2 border border-white/10 focus-within:border-indigo-500/50 transition-all backdrop-blur-sm">
                 <button 
                   onClick={toggleVoice}
                   title="Voice Input"
