@@ -15,47 +15,89 @@ export interface GoogleTask {
   position?: string;
 }
 
+export class GoogleTasksApiError extends Error {
+  status: number;
+  isAuthError: boolean;
+
+  constructor(message: string, status: number = 400) {
+    super(message);
+    this.name = 'GoogleTasksApiError';
+    this.status = status;
+    this.isAuthError = 
+      status === 401 || 
+      status === 403 || 
+      message.toLowerCase().includes('authentication') ||
+      message.toLowerCase().includes('unauthenticated') ||
+      message.toLowerCase().includes('invalid credential') ||
+      message.toLowerCase().includes('invalid token') ||
+      message.toLowerCase().includes('oauth');
+  }
+}
+
 const BASE_URL = 'https://tasks.googleapis.com/tasks/v1';
 
 export async function fetchTaskLists(accessToken: string): Promise<GoogleTaskList[]> {
+  if (!accessToken || !accessToken.trim()) {
+    throw new GoogleTasksApiError('Authentication token is required to fetch task lists.', 401);
+  }
+
   const res = await fetch(`${BASE_URL}/users/@me/lists`, {
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${accessToken.trim()}`,
       'Content-Type': 'application/json',
     },
   });
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Failed to fetch task lists (${res.status})`);
+    const message = errorData.error?.message || `Failed to fetch task lists (${res.status})`;
+    throw new GoogleTasksApiError(message, res.status);
   }
 
   const data = await res.json();
   return data.items || [];
 }
 
-export async function fetchTasks(accessToken: string, tasklistId: string = '@default', showCompleted: boolean = false): Promise<GoogleTask[]> {
+export async function fetchTasks(
+  accessToken: string, 
+  tasklistId: string = '@default', 
+  showCompleted: boolean = false
+): Promise<GoogleTask[]> {
+  if (!accessToken || !accessToken.trim()) {
+    throw new GoogleTasksApiError('Authentication token is required to fetch tasks.', 401);
+  }
+
   const url = `${BASE_URL}/lists/${encodeURIComponent(tasklistId)}/tasks?showCompleted=${showCompleted}&showHidden=${showCompleted}`;
   const res = await fetch(url, {
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${accessToken.trim()}`,
       'Content-Type': 'application/json',
     },
   });
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Failed to fetch tasks (${res.status})`);
+    const message = errorData.error?.message || `Failed to fetch tasks (${res.status})`;
+    throw new GoogleTasksApiError(message, res.status);
   }
 
   const data = await res.json();
   return data.items || [];
 }
 
-export async function markTaskComplete(accessToken: string, tasklistId: string, taskId: string, completed: boolean = true): Promise<GoogleTask> {
+export async function markTaskComplete(
+  accessToken: string, 
+  tasklistId: string, 
+  taskId: string, 
+  completed: boolean = true
+): Promise<GoogleTask> {
+  if (!accessToken || !accessToken.trim()) {
+    throw new GoogleTasksApiError('Authentication token is required to update tasks.', 401);
+  }
+
   const url = `${BASE_URL}/lists/${encodeURIComponent(tasklistId)}/tasks/${encodeURIComponent(taskId)}`;
   const status = completed ? 'completed' : 'needsAction';
-  const body: any = { status };
+  const body: Record<string, unknown> = { status };
   if (completed) {
     body.completed = new Date().toISOString();
   }
@@ -63,7 +105,7 @@ export async function markTaskComplete(accessToken: string, tasklistId: string, 
   const res = await fetch(url, {
     method: 'PATCH',
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${accessToken.trim()}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
@@ -71,22 +113,33 @@ export async function markTaskComplete(accessToken: string, tasklistId: string, 
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Failed to update task (${res.status})`);
+    const message = errorData.error?.message || `Failed to update task (${res.status})`;
+    throw new GoogleTasksApiError(message, res.status);
   }
 
   return await res.json();
 }
 
-export async function createGoogleTask(accessToken: string, tasklistId: string = '@default', title: string, notes?: string, due?: string): Promise<GoogleTask> {
+export async function createGoogleTask(
+  accessToken: string, 
+  tasklistId: string = '@default', 
+  title: string, 
+  notes?: string, 
+  due?: string
+): Promise<GoogleTask> {
+  if (!accessToken || !accessToken.trim()) {
+    throw new GoogleTasksApiError('Authentication token is required to create a task.', 401);
+  }
+
   const url = `${BASE_URL}/lists/${encodeURIComponent(tasklistId)}/tasks`;
-  const body: any = { title };
+  const body: Record<string, unknown> = { title };
   if (notes) body.notes = notes;
   if (due) body.due = due;
 
   const res = await fetch(url, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${accessToken.trim()}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
@@ -94,24 +147,34 @@ export async function createGoogleTask(accessToken: string, tasklistId: string =
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Failed to create task (${res.status})`);
+    const message = errorData.error?.message || `Failed to create task (${res.status})`;
+    throw new GoogleTasksApiError(message, res.status);
   }
 
   return await res.json();
 }
 
-export async function deleteGoogleTask(accessToken: string, tasklistId: string, taskId: string): Promise<void> {
+export async function deleteGoogleTask(
+  accessToken: string, 
+  tasklistId: string, 
+  taskId: string
+): Promise<void> {
+  if (!accessToken || !accessToken.trim()) {
+    throw new GoogleTasksApiError('Authentication token is required to delete a task.', 401);
+  }
+
   const url = `${BASE_URL}/lists/${encodeURIComponent(tasklistId)}/tasks/${encodeURIComponent(taskId)}`;
   const res = await fetch(url, {
     method: 'DELETE',
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `Bearer ${accessToken.trim()}`,
     },
   });
 
   if (!res.ok && res.status !== 204) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Failed to delete task (${res.status})`);
+    const message = errorData.error?.message || `Failed to delete task (${res.status})`;
+    throw new GoogleTasksApiError(message, res.status);
   }
 }
 
@@ -174,4 +237,3 @@ export async function executeTaskLifecycle(
 
   return logs;
 }
-

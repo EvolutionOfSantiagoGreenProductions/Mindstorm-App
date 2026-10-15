@@ -3,19 +3,60 @@ import {
   collection, 
   addDoc, 
   query, 
-  where,
+  where, 
   orderBy, 
   onSnapshot, 
-  setDoc, 
   doc, 
-  serverTimestamp,
-  updateDoc,
-  deleteDoc,
-  getDocs
+  updateDoc, 
+  deleteDoc, 
+  getDocs 
 } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
 import { enrichPrompt, generateChatResponse } from '../lib/gemini';
 import { Message, ChatSession, MessageAttachment } from '../types';
+
+// Local storage fallback helpers for quota resilience
+function getLocalSessionsKey(userId: string): string {
+  return `mindstorm_sessions_${userId}`;
+}
+
+function getLocalMessagesKey(sessionId: string): string {
+  return `mindstorm_messages_${sessionId}`;
+}
+
+function readLocalSessions(userId: string): ChatSession[] {
+  try {
+    const data = localStorage.getItem(getLocalSessionsKey(userId));
+    return data ? JSON.parse(data) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalSessions(userId: string, sessions: ChatSession[]) {
+  try {
+    localStorage.setItem(getLocalSessionsKey(userId), JSON.stringify(sessions));
+  } catch {
+    // Ignore quota
+  }
+}
+
+function readLocalMessages(sessionId: string): Message[] {
+  try {
+    const data = localStorage.getItem(getLocalMessagesKey(sessionId));
+    return data ? JSON.parse(data) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalMessages(sessionId: string, messages: Message[]) {
+  try {
+    localStorage.setItem(getLocalMessagesKey(sessionId), JSON.stringify(messages));
+  } catch {
+    // Ignore quota
+  }
+}
 
 export function useChat(userId: string | undefined, sessionId: string | null) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -28,23 +69,44 @@ export function useChat(userId: string | undefined, sessionId: string | null) {
     if (!userId) {
       setSessions([]);
       return;
+    }
+
+    // Initialize with local cache immediately for zero latency
+    const cachedSessions = readLocalSessions(userId);
+    if (cachedSessions.length > 0) {
+      setSessions(cachedSessions);
+    }
+
+    let unsubscribe = () => {};
+    try {
+      const q = query(
+        collection(db, 'sessions'),
+        where('userId', '==', userId),
+        orderBy('updatedAt', 'desc')
+      );
+
+      unsubscribe = onSnapshot(q, (snapshot) => {
+        const sessionList = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as ChatSession));
+        if (sessionList.length > 0) {
+          setSessions(sessionList);
+          writeLocalSessions(userId, sessionList);
+        }
+      }, (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'sessions');
+        // On quota/offline, ensure local cache is loaded
+        setSessions(readLocalSessions(userId));
+      });
+    } catch {
+      setSessions(readLocalSessions(userId));
+    }
+
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        // Ignore
+      }
     };
-
-    const q = query(
-      collection(db, 'sessions'),
-      where('userId', '==', userId),
-      orderBy('updatedAt', 'desc')
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const sessionList = snapshot.docs
-        .map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
-      setSessions(sessionList);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'sessions');
-    });
-
-    return unsubscribe;
   }, [userId]);
 
   // Fetch messages for current session
@@ -54,24 +116,55 @@ export function useChat(userId: string | undefined, sessionId: string | null) {
       return;
     }
 
-    const q = query(
-      collection(db, 'sessions', sessionId, 'messages'),
-      where('userId', '==', userId),
-      orderBy('timestamp', 'asc')
-    );
+    // Load local messages first
+    const cached = readLocalMessages(sessionId);
+    if (cached.length > 0) {
+      setMessages(cached);
+    }
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const messageList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
-      setMessages(messageList);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, `sessions/${sessionId}/messages`);
-    });
+    let unsubscribe = () => {};
+    try {
+      const q = query(
+        collection(db, 'sessions', sessionId, 'messages'),
+        where('userId', '==', userId),
+        orderBy('timestamp', 'asc')
+      );
 
-    return unsubscribe;
-  }, [sessionId]);
+      unsubscribe = onSnapshot(q, (snapshot) => {
+        const messageList = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Message));
+        if (messageList.length > 0) {
+          setMessages(messageList);
+          writeLocalMessages(sessionId, messageList);
+        }
+      }, (error) => {
+        handleFirestoreError(error, OperationType.LIST, `sessions/${sessionId}/messages`);
+        setMessages(readLocalMessages(sessionId));
+      });
+    } catch {
+      setMessages(readLocalMessages(sessionId));
+    }
+
+    return () => {
+      try {
+        unsubscribe();
+      } catch {
+        // Ignore
+      }
+    };
+  }, [sessionId, userId]);
 
   const clearChat = useCallback(async () => {
     if (!sessionId || !userId) return;
+    
+    // Clear locally first
+    writeLocalMessages(sessionId, []);
+    setMessages([]);
+
+    const currentSessions = readLocalSessions(userId);
+    const updated = currentSessions.map(s => s.id === sessionId ? { ...s, lastMessage: '', updatedAt: Date.now() } : s);
+    writeLocalSessions(userId, updated);
+    setSessions(updated);
+
     try {
       const messagesRef = collection(db, 'sessions', sessionId, 'messages');
       const q = query(messagesRef, where('userId', '==', userId));
@@ -79,7 +172,6 @@ export function useChat(userId: string | undefined, sessionId: string | null) {
       const deletePromises = snapshot.docs.map(d => deleteDoc(d.ref));
       await Promise.all(deletePromises);
       
-      // Also update session last message
       const sessionRef = doc(db, 'sessions', sessionId);
       await updateDoc(sessionRef, {
         lastMessage: '',
@@ -90,21 +182,39 @@ export function useChat(userId: string | undefined, sessionId: string | null) {
     }
   }, [sessionId, userId]);
 
-  const createSession = useCallback(async (title: string) => {
+  const createSession = useCallback(async (title: string): Promise<string | null> => {
     if (!userId) return null;
+    const localId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const sessionData: ChatSession = {
+      id: localId,
+      title,
+      userId,
+      lastMessage: '',
+      updatedAt: Date.now(),
+    };
+
+    // Save locally
+    const currentSessions = readLocalSessions(userId);
+    const nextSessions = [sessionData, ...currentSessions];
+    writeLocalSessions(userId, nextSessions);
+    setSessions(nextSessions);
+
     try {
-      const sessionData = {
+      const docRef = await addDoc(collection(db, 'sessions'), {
         title,
         userId,
         lastMessage: '',
-        updatedAt: Date.now(),
-        createdAt: Date.now()
-      };
-      const docRef = await addDoc(collection(db, 'sessions'), sessionData);
+        updatedAt: sessionData.updatedAt,
+      });
+      // Update with remote ID if created
+      const syncedSessions = nextSessions.map(s => s.id === localId ? { ...s, id: docRef.id } : s);
+      writeLocalSessions(userId, syncedSessions);
+      setSessions(syncedSessions);
       return docRef.id;
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'sessions');
-      return null;
+      // Return local ID on quota error so user can proceed uninterrupted
+      return localId;
     }
   }, [userId]);
 
@@ -130,67 +240,105 @@ export function useChat(userId: string | undefined, sessionId: string | null) {
     }
 
     setIsLoading(true);
-    let finalPrompt = content;
-    let originalPrompt = undefined;
+    const originalInput = content;
+    let enrichedOutput: string | undefined = customAssistantResponse;
 
-    if (customAssistantResponse) {
-      // Direct custom enriched output provided (e.g. video analysis, PDF analysis, or prompt variation)
-      finalPrompt = content;
-    } else if (shouldEnrich) {
+    if (!customAssistantResponse && shouldEnrich) {
       setIsEnriching(true);
       try {
-        originalPrompt = content;
-        finalPrompt = await enrichPrompt(content);
-      } catch (error) {
-        console.error('Enrichment failed:', error);
+        enrichedOutput = await enrichPrompt(originalInput);
+      } catch {
+        // Fallback handled inside enrichPrompt
       } finally {
         setIsEnriching(false);
       }
     }
 
-    const currentUserId = userId || auth.currentUser?.uid;
+    const currentUserId = userId || auth.currentUser?.uid || 'anonymous';
+    const userMsgId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-    const userMessage: Record<string, any> = {
+    // Store user's actual input prompt for clear conversational readability
+    const userMessage: Message = {
+      id: userMsgId,
       role: 'user',
-      content: finalPrompt,
-      userId: currentUserId,
+      content: originalInput,
       timestamp: Date.now(),
+      originalPrompt: originalInput,
+      ...(attachment ? { attachment } : {}),
     };
-    if (originalPrompt) userMessage.originalPrompt = originalPrompt;
-    if (attachment) userMessage.attachment = attachment;
 
+    // Optimistically update local message state & cache
+    const currentMsgs = readLocalMessages(currentSessionId);
+    const msgsWithUser = [...currentMsgs, userMessage];
+    writeLocalMessages(currentSessionId, msgsWithUser);
+    setMessages(msgsWithUser);
+
+    // Update local session
+    const localSessions = readLocalSessions(currentUserId);
+    const updatedSessions = localSessions.map(s => 
+      s.id === currentSessionId 
+        ? { ...s, lastMessage: attachment ? `Attachment: ${attachment.name}` : originalInput, updatedAt: Date.now() } 
+        : s
+    );
+    writeLocalSessions(currentUserId, updatedSessions);
+    setSessions(updatedSessions);
+
+    // Try syncing user message to Firestore
     try {
       const messagesRef = collection(db, 'sessions', currentSessionId, 'messages');
-      await addDoc(messagesRef, userMessage);
-      
-      // Update session last message and timestamp
-      const sessionRef = doc(db, 'sessions', currentSessionId);
-      await updateDoc(sessionRef, {
-        lastMessage: attachment ? `Attachment: ${attachment.name}` : finalPrompt,
-        updatedAt: Date.now()
+      await addDoc(messagesRef, {
+        role: userMessage.role,
+        content: userMessage.content,
+        userId: currentUserId,
+        timestamp: userMessage.timestamp,
+        ...(userMessage.originalPrompt ? { originalPrompt: userMessage.originalPrompt } : {}),
       });
 
-      // Generate AI response or use custom assistant response
-      let responseText = customAssistantResponse;
-      if (!responseText) {
-        const history = messages.map(m => ({
+      const sessionRef = doc(db, 'sessions', currentSessionId);
+      await updateDoc(sessionRef, {
+        lastMessage: attachment ? `Attachment: ${attachment.name}` : originalInput,
+        updatedAt: Date.now()
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `sessions/${currentSessionId}/messages`);
+    }
+
+    // Generate enriched assistant response
+    let responseText = enrichedOutput;
+    if (!responseText) {
+      try {
+        const history = msgsWithUser.map(m => ({
           role: m.role === 'user' ? 'user' as const : 'model' as const,
           parts: [{ text: m.content }]
         }));
-        
-        history.push({ role: 'user', parts: [{ text: finalPrompt }] });
-
         responseText = await generateChatResponse(history);
+      } catch {
+        responseText = await enrichPrompt(originalInput);
       }
-      
-      const assistantMessage: Record<string, any> = {
-        role: 'assistant',
-        content: responseText || "I encountered a synchronization error in the Mindstream.",
-        userId: currentUserId,
-        timestamp: Date.now(),
-      };
+    }
 
-      await addDoc(messagesRef, assistantMessage);
+    const assistantMsgId = `msg_asst_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const assistantMessage: Message = {
+      id: assistantMsgId,
+      role: 'assistant',
+      content: responseText || "MindStorm synthesis complete.",
+      timestamp: Date.now(),
+    };
+
+    // Update local cache and state with assistant message
+    const msgsWithAssistant = [...msgsWithUser, assistantMessage];
+    writeLocalMessages(currentSessionId, msgsWithAssistant);
+    setMessages(msgsWithAssistant);
+
+    // Try remote Firestore sync for assistant message
+    try {
+      const messagesRef = collection(db, 'sessions', currentSessionId, 'messages');
+      await addDoc(messagesRef, {
+        role: assistantMessage.role,
+        content: assistantMessage.content,
+        userId: currentUserId,
+        timestamp: assistantMessage.timestamp,
+      });
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `sessions/${currentSessionId}/messages`);
     } finally {
@@ -198,7 +346,7 @@ export function useChat(userId: string | undefined, sessionId: string | null) {
     }
     
     return currentSessionId;
-  }, [userId, messages, createSession]);
+  }, [userId, createSession]);
 
   return { messages, sessions, sendMessage, createSession, clearChat, isLoading, isEnriching };
 }

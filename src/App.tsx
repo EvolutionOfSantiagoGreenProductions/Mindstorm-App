@@ -34,7 +34,13 @@ import {
   Check,
   Upload,
   BookOpen,
-  Sliders
+  Sliders,
+  Folder,
+  CheckSquare,
+  Radio,
+  Cpu,
+  Network,
+  ArrowUpRight
 } from 'lucide-react';
 
 import { Message, ChatSession, MessageAttachment } from './types';
@@ -46,23 +52,51 @@ import {
   MindStormIntelligenceEngine, 
   runMindStormVideoEnrichment, 
   runMindStormDocumentEnrichment, 
-  runMindStormPromptVariations 
+  runMindStormPromptVariations,
+  runMindStormEnrichment,
+  enhancePromptText,
+  extractMasterPrompt
 } from './engine';
 import CosmicUniverseBackground from './components/CosmicUniverseBackground';
 import BrainstormVisualizer from './engine/BrainstormVisualizer';
 import DocsView from './components/DocsView';
 import TaskManager from './components/TaskManager';
+import GoogleDriveManager from './components/GoogleDriveManager';
+import OBSAudioMixer from './components/OBSAudioMixer';
 
+import NewFlowWorkspace from './components/NewFlowWorkspace';
+import MasterPromptOptimizerWorkspace, { MasterSubTool } from './components/MasterPromptOptimizerWorkspace';
+import StructuralAnalysisWorkspace from './components/StructuralAnalysisWorkspace';
+import StreamSynthesisWorkspace from './components/StreamSynthesisWorkspace';
+import SEOKGClustersWorkspace from './components/SEOKGClustersWorkspace';
+import { EnrichedPromptResult } from './engine/types';
+
+export type AppView = 
+  | 'landing' 
+  | 'new_flow' 
+  | 'master_optimizer' 
+  | 'structural' 
+  | 'stream_synthesis' 
+  | 'seo_clusters' 
+  | 'dashboard' 
+  | 'chat' 
+  | 'docs' 
+  | 'drive' 
+  | 'tasks';
 
 export default function App() {
   const { user, loading, login, logout } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [currentView, setCurrentView] = useState<'landing' | 'dashboard' | 'chat' | 'docs'>('landing');
+  const [currentView, setCurrentView] = useState<AppView>('landing');
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [pendingWorkspacePrompt, setPendingWorkspacePrompt] = useState<{ raw: string; enriched: string } | null>(null);
+  const [activeSynthesizedResult, setActiveSynthesizedResult] = useState<EnrichedPromptResult | null>(null);
+  const [activeMasterSubTool, setActiveMasterSubTool] = useState<MasterSubTool>('code');
+  const [activePromptText, setActivePromptText] = useState<string>('');
 
   useEffect(() => {
     if (user && currentView === 'landing') {
-      setCurrentView('dashboard');
+      setCurrentView('new_flow');
     }
   }, [user, currentView]);
 
@@ -77,9 +111,8 @@ export default function App() {
   const handleStart = async () => {
     if (!user) {
       await login();
-    } else {
-      setCurrentView('dashboard');
     }
+    setCurrentView('new_flow');
   };
 
   return (
@@ -91,7 +124,7 @@ export default function App() {
         {currentView === 'landing' && (
           <LandingView key="landing" onGetStarted={handleStart} user={user} />
         )}
-        {(currentView === 'dashboard' || currentView === 'chat' || currentView === 'docs') && (
+        {currentView !== 'landing' && (
           <AppShell 
             key="app-shell"
             isSidebarOpen={isSidebarOpen}
@@ -103,22 +136,103 @@ export default function App() {
             activeSessionId={activeSessionId}
             setActiveSessionId={setActiveSessionId}
           >
-            {currentView === 'dashboard' ? (
-              <DashboardView 
-                onNewChat={() => {
+            {currentView === 'new_flow' ? (
+              <NewFlowWorkspace
+                cachedResult={activeSynthesizedResult}
+                onLaunchWorkspace={(dest, initialData) => {
+                  if (initialData?.synthesizedResult) {
+                    setActiveSynthesizedResult(initialData.synthesizedResult);
+                  }
+                  if (initialData?.rawPrompt) {
+                    setActivePromptText(initialData.rawPrompt);
+                  }
+                  if (initialData?.subTool) {
+                    setActiveMasterSubTool(initialData.subTool as MasterSubTool);
+                  }
+                  setCurrentView(dest as AppView);
+                }}
+              />
+            ) : currentView === 'master_optimizer' ? (
+              <MasterPromptOptimizerWorkspace
+                initialPrompt={activePromptText}
+                synthesizedResult={activeSynthesizedResult}
+                activeSubTool={activeMasterSubTool}
+                onSendToChat={(prompt) => {
+                  setPendingWorkspacePrompt({ raw: 'Master Prompt Execution', enriched: prompt });
                   setActiveSessionId(null);
                   setCurrentView('chat');
+                }}
+                onNavigateToDedicated={(dedicatedView) => {
+                  setCurrentView(dedicatedView as AppView);
+                }}
+              />
+            ) : currentView === 'structural' ? (
+              <StructuralAnalysisWorkspace
+                initialPrompt={activeSynthesizedResult?.masterPrompt || activePromptText}
+                onSendToMaster={(spec) => {
+                  setActivePromptText(spec);
+                  setActiveMasterSubTool('structural');
+                  setCurrentView('master_optimizer');
+                }}
+              />
+            ) : currentView === 'stream_synthesis' ? (
+              <StreamSynthesisWorkspace
+                initialPrompt={activeSynthesizedResult?.masterPrompt || activePromptText}
+                onSendToMaster={(spec) => {
+                  setActivePromptText(spec);
+                  setActiveMasterSubTool('stream_synthesis');
+                  setCurrentView('master_optimizer');
+                }}
+              />
+            ) : currentView === 'seo_clusters' ? (
+              <SEOKGClustersWorkspace
+                initialPrompt={activeSynthesizedResult?.seoKeywords?.join(', ') || activePromptText}
+                onSendToMaster={(spec) => {
+                  setActivePromptText(spec);
+                  setActiveMasterSubTool('seo');
+                  setCurrentView('master_optimizer');
+                }}
+              />
+            ) : currentView === 'dashboard' ? (
+              <DashboardView 
+                onNavigateToWorkspace={(view, subTool) => {
+                  if (subTool) setActiveMasterSubTool(subTool as MasterSubTool);
+                  setCurrentView(view);
+                }}
+                onNewChat={() => {
+                  setActiveSessionId(null);
+                  setCurrentView('new_flow');
                 }} 
+                onNewChatWithPrompt={(enriched) => {
+                  setPendingWorkspacePrompt({ raw: 'MindStorm Synthesized Blueprint', enriched });
+                  setActivePromptText(enriched);
+                  setActiveSessionId(null);
+                  setCurrentView('master_optimizer');
+                }}
                 onSelectSession={(id) => {
                   setActiveSessionId(id);
                   setCurrentView('chat');
                 }}
                 userId={user?.uid}
               />
+            ) : currentView === 'drive' ? (
+              <div className="p-4 sm:p-6 max-w-7xl mx-auto h-full overflow-y-auto pb-20">
+                <GoogleDriveManager />
+              </div>
+            ) : currentView === 'tasks' ? (
+              <div className="p-4 sm:p-6 max-w-7xl mx-auto h-full overflow-y-auto pb-20">
+                <TaskManager />
+              </div>
             ) : currentView === 'docs' ? (
               <DocsView />
             ) : (
-              <ChatView userId={user?.uid} sessionId={activeSessionId} onSessionCreated={setActiveSessionId} />
+              <ChatView 
+                userId={user?.uid} 
+                sessionId={activeSessionId} 
+                onSessionCreated={setActiveSessionId}
+                initialPendingPrompt={pendingWorkspacePrompt}
+                onClearPendingPrompt={() => setPendingWorkspacePrompt(null)}
+              />
             )}
           </AppShell>
         )}
@@ -514,8 +628,8 @@ function AppShell({
   children: React.ReactNode;
   isSidebarOpen: boolean;
   setIsSidebarOpen: (b: boolean) => void;
-  currentView: string;
-  setCurrentView: (s: 'dashboard' | 'chat' | 'docs') => void;
+  currentView: AppView;
+  setCurrentView: (s: AppView) => void;
   user: any;
   logout: () => void;
   activeSessionId: string | null;
@@ -534,10 +648,10 @@ function AppShell({
       >
         <div className="p-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-             <div className="w-8 h-8 bg-indigo-600 rounded flex items-center justify-center shadow-[0_0_15px_rgba(79,70,229,0.4)]">
-              <Zap className="w-5 h-5 text-white" />
+             <div className="w-8 h-8 bg-gradient-to-tr from-cyan-500 via-indigo-600 to-amber-500 rounded flex items-center justify-center shadow-[0_0_15px_rgba(0,240,255,0.4)]">
+              <Zap className="w-5 h-5 text-slate-950 fill-slate-950" />
             </div>
-            <span className="font-bold text-sm tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">MindStorm v2</span>
+            <span className="font-bold text-sm tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">MindStorm v3</span>
           </div>
           <button onClick={() => setIsSidebarOpen(false)} className="hover:bg-slate-800 p-1 rounded transition-colors text-slate-500">
             <X className="w-4 h-4" />
@@ -549,22 +663,71 @@ function AppShell({
             <button 
               onClick={() => {
                 setActiveSessionId(null);
-                setCurrentView('chat');
+                setCurrentView('new_flow');
               }}
-              className={`w-full mb-4 flex items-center gap-3 px-4 py-2.5 rounded-md font-bold text-xs transition-all shadow-[0_5px_15px_rgba(79,70,229,0.2)] ${currentView === 'chat' && !activeSessionId ? 'bg-indigo-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'}`}
+              className={`w-full mb-4 flex items-center gap-3 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(0,240,255,0.2)] ${currentView === 'new_flow' ? 'bg-gradient-to-r from-cyan-400 to-indigo-600 text-slate-950 shadow-cyan-500/30' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'}`}
             >
               <Sparkles className="w-4 h-4" />
               NEW FLOW
             </button>
             
-            <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">MindStorm Streams</h3>
+            <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Workspaces Matrix</h3>
             <div className="space-y-1">
               <button 
+                onClick={() => setCurrentView('new_flow')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'new_flow' ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+              >
+                <Sparkles className="w-4 h-4 shrink-0 text-cyan-400" />
+                New Flow (Intake)
+              </button>
+              <button 
+                onClick={() => setCurrentView('master_optimizer')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'master_optimizer' ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+              >
+                <Layers className="w-4 h-4 shrink-0 text-cyan-400" />
+                Master Optimizer (7 Tools)
+              </button>
+              <button 
+                onClick={() => setCurrentView('structural')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'structural' ? 'bg-indigo-500/15 text-indigo-300 font-bold border border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+              >
+                <Shield className="w-4 h-4 shrink-0 text-indigo-400" />
+                Structural Analysis
+              </button>
+              <button 
+                onClick={() => setCurrentView('stream_synthesis')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'stream_synthesis' ? 'bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+              >
+                <Cpu className="w-4 h-4 shrink-0 text-amber-400" />
+                Stream Synthesis & Logs
+              </button>
+              <button 
+                onClick={() => setCurrentView('seo_clusters')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'seo_clusters' ? 'bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+              >
+                <Network className="w-4 h-4 shrink-0 text-emerald-400" />
+                SEO KG Clusters
+              </button>
+              <button 
                 onClick={() => setCurrentView('dashboard')}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded text-xs transition-all text-left ${currentView === 'dashboard' ? 'bg-indigo-500/10 text-indigo-400 font-bold border border-indigo-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'dashboard' ? 'bg-indigo-500/10 text-indigo-400 font-bold border border-indigo-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
               >
                 <History className="w-4 h-4 shrink-0" />
-                Pulse Dashboard
+                Analytics Tab
+              </button>
+              <button 
+                onClick={() => setCurrentView('drive')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'drive' ? 'bg-cyan-500/10 text-cyan-400 font-bold border border-cyan-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+              >
+                <Folder className="w-4 h-4 shrink-0" />
+                Google Drive & Docs
+              </button>
+              <button 
+                onClick={() => setCurrentView('tasks')}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-all text-left ${currentView === 'tasks' ? 'bg-indigo-500/10 text-indigo-400 font-bold border border-indigo-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}
+              >
+                <CheckSquare className="w-4 h-4 shrink-0" />
+                Google Tasks
               </button>
               <div className="mt-4 space-y-1">
                 {sessions.map(session => (
@@ -627,28 +790,79 @@ function AppShell({
       {/* Main Workspace */}
       <main className="flex-1 flex flex-col relative overflow-hidden">
         <header className="h-14 flex items-center justify-between px-6 border-b border-white/10 bg-slate-950/25 backdrop-blur-md z-20">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4 sm:gap-6 overflow-hidden">
             {!isSidebarOpen && (
-              <button onClick={() => setIsSidebarOpen(true)} className="p-1 hover:bg-slate-800 rounded text-indigo-500 mr-2">
+              <button onClick={() => setIsSidebarOpen(true)} className="p-1 hover:bg-slate-800 rounded text-indigo-500 mr-2 shrink-0">
                 <Menu className="w-5 h-5" />
               </button>
             )}
-            <nav className="flex gap-6 text-[10px] uppercase tracking-widest font-bold text-slate-500">
-              <span className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 ${currentView === 'chat' ? 'text-white border-indigo-500' : 'border-transparent hover:text-white'}`} onClick={() => setCurrentView('chat')}>Workspace</span>
-              <span className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 ${currentView === 'dashboard' ? 'text-white border-indigo-500' : 'border-transparent hover:text-white'}`} onClick={() => setCurrentView('dashboard')}>Analytics</span>
-              <span className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 ${currentView === 'docs' ? 'text-white border-indigo-500' : 'border-transparent hover:text-white'}`} onClick={() => setCurrentView('docs')}>Docs</span>
+            <nav className="flex gap-4 sm:gap-6 text-[10px] uppercase tracking-widest font-bold text-slate-500 overflow-x-auto no-scrollbar py-1">
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'new_flow' ? 'text-white border-cyan-400 font-black' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('new_flow')}
+              >
+                ✨ New Flow
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'master_optimizer' ? 'text-cyan-300 border-cyan-400 font-black' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('master_optimizer')}
+              >
+                Master Optimizer
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'structural' ? 'text-indigo-300 border-indigo-400 font-black' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('structural')}
+              >
+                Structural Analysis
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'stream_synthesis' ? 'text-amber-300 border-amber-400 font-black' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('stream_synthesis')}
+              >
+                Stream Synthesis
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'seo_clusters' ? 'text-emerald-300 border-emerald-400 font-black' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('seo_clusters')}
+              >
+                SEO KG Clusters
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'dashboard' ? 'text-white border-indigo-500 font-black' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('dashboard')}
+              >
+                Analytics
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'drive' ? 'text-cyan-400 border-cyan-400' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('drive')}
+              >
+                Google Drive
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'tasks' ? 'text-indigo-400 border-indigo-500' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('tasks')}
+              >
+                Google Tasks
+              </span>
+              <span 
+                className={`cursor-pointer transition-colors pb-4 mt-4 border-b-2 whitespace-nowrap ${currentView === 'docs' ? 'text-white border-indigo-500' : 'border-transparent hover:text-white'}`} 
+                onClick={() => setCurrentView('docs')}
+              >
+                Docs
+              </span>
             </nav>
           </div>
-          <div className="flex items-center gap-4">
-             <div className="text-[10px] bg-slate-900 px-2.5 py-1 rounded border border-slate-800 text-slate-400 font-mono">
+          <div className="flex items-center gap-3 shrink-0">
+             <div className="text-[10px] bg-slate-900 px-2.5 py-1 rounded border border-slate-800 text-slate-400 font-mono hidden sm:block">
                SYS_UPTIME: <span className="text-green-400">99.9%</span>
              </div>
              <button 
                onClick={() => {
                 setActiveSessionId(null);
-                setCurrentView('chat');
+                setCurrentView('new_flow');
                }}
-               className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-xs font-bold text-white transition-all shadow-lg"
+               className="px-3.5 py-1.5 bg-gradient-to-r from-cyan-400 to-indigo-600 hover:opacity-90 rounded-xl text-xs font-black text-slate-950 transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)] uppercase tracking-wider"
               >
                 NEW FLOW
               </button>
@@ -718,6 +932,15 @@ function AppShell({
                 <p className="text-slate-500">Real-time voice-to-enrichment active.</p>
               </div>
             </div>
+            <div className="flex gap-3 items-start">
+              <div className="mt-1 w-4 h-4 rounded bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center">
+                <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-pulse" />
+              </div>
+              <div className="text-[10px]">
+                <p className="font-bold text-cyan-300 uppercase tracking-tight">OBS Desktop Audio</p>
+                <p className="text-slate-500">System sound & tab capture mixer online.</p>
+              </div>
+            </div>
           </div>
         </div>
         
@@ -735,17 +958,185 @@ function AppShell({
   );
 }
 
-function DashboardView({ onNewChat, onSelectSession, userId }: { onNewChat: () => void, onSelectSession: (id: string) => void, userId?: string }) {
+function DashboardView({ 
+  onNavigateToWorkspace,
+  onNewChat, 
+  onNewChatWithPrompt, 
+  onSelectSession, 
+  userId 
+}: { 
+  onNavigateToWorkspace?: (dest: AppView, subTool?: string) => void;
+  onNewChat: () => void;
+  onNewChatWithPrompt?: (enriched: string) => void;
+  onSelectSession: (id: string) => void;
+  userId?: string;
+}) {
   const { sessions } = useChat(userId, null);
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto h-full overflow-y-auto space-y-10 pb-20">
+      {/* 4 Dedicated Workspace Launch Boxes */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div>
+            <h2 className="text-xs font-bold text-slate-300 uppercase tracking-widest flex items-center gap-2">
+              <Layers className="w-4 h-4 text-cyan-400" />
+              MindStorm Neural Workspaces // Launchpad Matrix
+            </h2>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Access each dedicated workspace with specialized tool functions.
+            </p>
+          </div>
+          <span className="text-[10px] font-mono text-cyan-400 font-bold px-2.5 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/40 shadow-sm">
+            4 DEDICATED WORKSPACES
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Box 1: Master Prompt Optimizer */}
+          <div className="p-5 rounded-2xl bg-slate-950/40 backdrop-blur-md border border-cyan-500/30 hover:border-cyan-400/60 shadow-xl transition-all space-y-3 relative group">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-400/30">
+                FLAGSHIP
+              </span>
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm">Master Prompt Optimizer</h3>
+              <p className="text-[10px] text-slate-400 mt-1">
+                WhisperFlow on steroids: Synthesizes production prompts across 7 sub-disciplines:
+              </p>
+            </div>
+            {/* The 7 sub-modules */}
+            <div className="flex flex-wrap gap-1 text-[9px] font-mono text-slate-400 pt-1">
+              {[
+                { id: 'code', label: 'Code' },
+                { id: 'arch_audit', label: 'Arch Audit' },
+                { id: 'structural', label: 'Structural' },
+                { id: 'stream_synthesis', label: 'Stream' },
+                { id: 'raw_data', label: 'Raw Data' },
+                { id: 'seo', label: 'SEO' },
+                { id: 'kg_clusters', label: 'KG Clusters' }
+              ].map(sub => (
+                <button
+                  key={sub.id}
+                  onClick={() => onNavigateToWorkspace?.('master_optimizer', sub.id)}
+                  className="px-1.5 py-0.5 bg-slate-900 hover:bg-cyan-500 hover:text-slate-950 rounded border border-white/5 transition-colors"
+                >
+                  • {sub.label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => onNavigateToWorkspace?.('master_optimizer')}
+              className="w-full py-2 px-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shadow-md group-hover:shadow-[0_0_15px_rgba(0,240,255,0.4)]"
+            >
+              <span>OPEN WORKSPACE</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Box 2: Structural Analysis */}
+          <div className="p-5 rounded-2xl bg-slate-950/40 backdrop-blur-md border border-indigo-500/30 hover:border-indigo-400/60 shadow-xl transition-all space-y-3 relative group">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 flex items-center justify-center">
+                <Shield className="w-4 h-4" />
+              </div>
+              <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-400/30">
+                AUDIT
+              </span>
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm">Structural Analysis</h3>
+              <p className="text-[10px] text-slate-400 mt-1">
+                Deconstructs AST component trees, cyclomatic complexity, and security guardrails.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-indigo-300 pt-1">
+              Topological health score: 95%
+            </div>
+            <button
+              onClick={() => onNavigateToWorkspace?.('structural')}
+              className="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shadow-md group-hover:shadow-[0_0_15px_rgba(99,102,241,0.4)]"
+            >
+              <span>OPEN WORKSPACE</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Box 3: Stream Synthesis */}
+          <div className="p-5 rounded-2xl bg-slate-950/40 backdrop-blur-md border border-amber-500/30 hover:border-amber-400/60 shadow-xl transition-all space-y-3 relative group">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/40 flex items-center justify-center">
+                <Cpu className="w-4 h-4" />
+              </div>
+              <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-400/30">
+                TELEMETRY
+              </span>
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm">Stream Synthesis</h3>
+              <p className="text-[10px] text-slate-400 mt-1">
+                Real-time multi-threaded log reducer, anomaly isolate, and raw data parser.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-amber-300 pt-1">
+              Throughput: 1.4k events/sec
+            </div>
+            <button
+              onClick={() => onNavigateToWorkspace?.('stream_synthesis')}
+              className="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shadow-md group-hover:shadow-[0_0_15px_rgba(245,158,11,0.4)]"
+            >
+              <span>OPEN WORKSPACE</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Box 4: SEO KG Clusters */}
+          <div className="p-5 rounded-2xl bg-slate-950/40 backdrop-blur-md border border-emerald-500/30 hover:border-emerald-400/60 shadow-xl transition-all space-y-3 relative group">
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 flex items-center justify-center">
+                <Network className="w-4 h-4" />
+              </div>
+              <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/30">
+                ONTOLOGY
+              </span>
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm">SEO KG Clusters</h3>
+              <p className="text-[10px] text-slate-400 mt-1">
+                Knowledge Graph node clusters, semantic search intent, and Schema.org builder.
+              </p>
+            </div>
+            <div className="text-[10px] font-mono text-emerald-300 pt-1">
+              Topical Density: 3 Clusters
+            </div>
+            <button
+              onClick={() => onNavigateToWorkspace?.('seo_clusters')}
+              className="w-full py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shadow-md group-hover:shadow-[0_0_15px_rgba(16,185,129,0.4)]"
+            >
+              <span>OPEN WORKSPACE</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Cordoned Off MindStorm Intelligence Engine Module */}
       <MindStormIntelligenceEngine 
         onNewChatWithPrompt={(enriched) => {
-          onNewChat();
+          if (onNewChatWithPrompt) {
+            onNewChatWithPrompt(enriched);
+          } else {
+            onNewChat();
+          }
         }} 
       />
+
+      {/* Google Drive & Picker Explorer */}
+      <GoogleDriveManager />
 
       {/* Task Manager Module */}
       <TaskManager />
@@ -794,10 +1185,27 @@ function DashboardView({ onNewChat, onSelectSession, userId }: { onNewChat: () =
   );
 }
 
-function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, sessionId: string | null, onSessionCreated: (id: string) => void }) {
+function ChatView({ 
+  userId, 
+  sessionId, 
+  onSessionCreated,
+  initialPendingPrompt,
+  onClearPendingPrompt
+}: { 
+  userId?: string, 
+  sessionId: string | null, 
+  onSessionCreated: (id: string) => void,
+  initialPendingPrompt?: { raw: string; enriched: string } | null,
+  onClearPendingPrompt?: () => void
+}) {
   const { messages, sendMessage, isLoading, isEnriching, clearChat } = useChat(userId, sessionId);
   const { isListening, transcript, startListening, stopListening, setTranscript } = useVoice();
   const [input, setInput] = useState('');
+  const [autoEnrich, setAutoEnrich] = useState(true);
+  const [isEnhancingInput, setIsEnhancingInput] = useState(false);
+  const [enhancedNotification, setEnhancedNotification] = useState<string | null>(null);
+  const [showOBSMixer, setShowOBSMixer] = useState(false);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -811,6 +1219,20 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
   const [generatingVariationForId, setGeneratingVariationForId] = useState<string | null>(null);
 
   const prevMessagesLength = useRef(messages.length);
+
+  // Handle incoming enriched prompt from Dashboard MindStorm module
+  useEffect(() => {
+    if (initialPendingPrompt && userId) {
+      sendMessage(
+        initialPendingPrompt.raw,
+        sessionId,
+        false,
+        undefined,
+        initialPendingPrompt.enriched
+      );
+      onClearPendingPrompt?.();
+    }
+  }, [initialPendingPrompt, userId, sessionId, sendMessage, onClearPendingPrompt]);
 
   useEffect(() => {
     localStorage.setItem('mindstorm_chat_voice', String(isChatVoiceEnabled));
@@ -870,10 +1292,26 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
     if (docInputRef.current) docInputRef.current.value = '';
   };
 
-  const handleSend = async () => {
-    if (!input.trim() && !attachedFile) return;
+  const handleEnhanceCurrentInput = async () => {
+    if (!input.trim() || isEnhancingInput) return;
+    setIsEnhancingInput(true);
+    try {
+      const enhanced = await enhancePromptText(input);
+      setInput(enhanced);
+      setEnhancedNotification("MASTER PROMPT OPTIMIZED (WHISPERFLOW ON STEROIDS)");
+      setTimeout(() => setEnhancedNotification(null), 3500);
+    } catch {
+      // Graceful fallback
+    } finally {
+      setIsEnhancingInput(false);
+    }
+  };
 
-    const content = input;
+  const handleSend = async (overrideContent?: string) => {
+    const rawContent = overrideContent || input;
+    if (!rawContent.trim() && !attachedFile) return;
+
+    const content = rawContent;
     const fileToProcess = attachedFile;
     const typeToProcess = attachedFileType;
 
@@ -906,8 +1344,8 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
         if (newSessionId && !sessionId) {
           onSessionCreated(newSessionId);
         }
-      } catch (err) {
-        console.error("Video send error:", err);
+      } catch {
+        // Fallback already handled within processing pipeline
       } finally {
         setProcessingMedia(false);
       }
@@ -932,13 +1370,13 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
         if (newSessionId && !sessionId) {
           onSessionCreated(newSessionId);
         }
-      } catch (err) {
-        console.error("Document send error:", err);
+      } catch {
+        // Fallback already handled within processing pipeline
       } finally {
         setProcessingMedia(false);
       }
     } else {
-      const newSessionId = await sendMessage(content, sessionId);
+      const newSessionId = await sendMessage(content, sessionId, autoEnrich);
       if (newSessionId && !sessionId) {
         onSessionCreated(newSessionId);
       }
@@ -968,17 +1406,18 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
         undefined,
         variationResult
       );
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // Graceful fallback
     } finally {
       setGeneratingVariationForId(null);
     }
   };
 
   const handleCopyPromptText = (text: string, id: string) => {
-    // Extract block inside code fence if available or whole text
+    // Extract master prompt or code block if available
+    const master = extractMasterPrompt(text);
     const codeMatch = text.match(/```[\s\S]*?\n([\s\S]*?)```/);
-    const cleanText = codeMatch ? codeMatch[1].trim() : text;
+    const cleanText = master || (codeMatch ? codeMatch[1].trim() : text);
     navigator.clipboard.writeText(cleanText);
     setCopiedMessageId(id);
     setTimeout(() => setCopiedMessageId(null), 2000);
@@ -1043,6 +1482,53 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
                 >
                   <FileText className="w-4 h-4 text-amber-400" /> Upload PDF / Document
                 </button>
+              </div>
+
+              {/* Instant Prompt Seeds */}
+              <div className="pt-4 border-t border-slate-800/60 max-w-lg mx-auto">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-2.5">
+                  ⚡ Instant Prompt Enrichment Seeds:
+                </span>
+                <div className="grid sm:grid-cols-2 gap-2 text-left">
+                  {[
+                    { 
+                      label: "⚡ Shor's Algorithm & RSA", 
+                      desc: "Quantum Cryptanalysis Blueprint", 
+                      prompt: "Explain Shor's quantum algorithm and its impact on modern RSA encryption." 
+                    },
+                    { 
+                      label: "🌐 WebSockets Realtime Canvas", 
+                      desc: "CRDTs & Sub-16ms State Sync", 
+                      prompt: "Design a real-time collaborative canvas with WebSockets, optimistic UI updates, and conflict resolution." 
+                    },
+                    { 
+                      label: "🧠 Neural Vector Indexing", 
+                      desc: "HNSW & Hybrid RAG Retrieval", 
+                      prompt: "Build a high-performance vector database indexing strategy for multimodal LLM search." 
+                    },
+                    { 
+                      label: "🛡️ Microservices Concurrency", 
+                      desc: "Deadlock Hazards & Fault Tolerance", 
+                      prompt: "Audit this distributed microservices event bus for race conditions, deadlock hazards, and memory leaks." 
+                    }
+                  ].map((seed, i) => (
+                    <button
+                      key={i}
+                      onClick={() => {
+                        setInput(seed.prompt);
+                        handleSend(seed.prompt);
+                      }}
+                      className="p-2.5 rounded-xl bg-slate-950/40 hover:bg-slate-900/80 border border-white/10 hover:border-cyan-500/40 transition-all text-left group backdrop-blur-sm shadow-md"
+                    >
+                      <div className="text-[11px] font-bold text-slate-200 group-hover:text-cyan-300 transition-colors">
+                        {seed.label}
+                      </div>
+                      <div className="text-[9px] text-slate-500 font-mono truncate">
+                        {seed.desc}
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             </motion.div>
           )}
@@ -1177,13 +1663,27 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
 
           <div className="bg-slate-950/35 border border-white/15 rounded-2xl p-2.5 shadow-2xl backdrop-blur-xl">
              <div className="flex items-center justify-between mb-2 px-2">
-                <div className="flex gap-2 items-center">
+                <div className="flex flex-wrap gap-2 items-center">
                   <span className="text-[9px] bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider shadow-sm">
                     Studio Active
                   </span>
-                  <span className="text-[9px] text-slate-400 uppercase font-bold tracking-widest">
-                    {isListening ? "Transcribing Sonic Voice..." : "Ready for Multimodal Prompt"}
-                  </span>
+                  <button
+                    onClick={() => setAutoEnrich(!autoEnrich)}
+                    className={`text-[9px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full flex items-center gap-1 transition-all ${
+                      autoEnrich 
+                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow-[0_0_12px_rgba(0,240,255,0.25)]' 
+                        : 'bg-slate-900 text-slate-500 border border-slate-800'
+                    }`}
+                    title="Toggle auto-enrichment on prompt submission"
+                  >
+                    <Zap className={`w-3 h-3 ${autoEnrich ? 'text-cyan-400 animate-pulse' : 'text-slate-500'}`} />
+                    {autoEnrich ? 'AUTO-ENRICH: ON' : 'AUTO-ENRICH: OFF'}
+                  </button>
+                  {enhancedNotification && (
+                    <span className="text-[9px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30 animate-pulse">
+                      ✨ {enhancedNotification}
+                    </span>
+                  )}
                 </div>
                 
                 <div className="flex items-center gap-3">
@@ -1206,13 +1706,53 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
                 </div>
              </div>
 
+             {/* OBS Audio Mixer Drawer */}
+             <AnimatePresence>
+               {showOBSMixer && (
+                 <motion.div
+                   initial={{ opacity: 0, height: 0, y: 10 }}
+                   animate={{ opacity: 1, height: 'auto', y: 0 }}
+                   exit={{ opacity: 0, height: 0, y: 10 }}
+                   className="mb-3 overflow-hidden"
+                 >
+                   <OBSAudioMixer
+                     onTranscribeInsert={(text) => {
+                       setInput(text);
+                       if (textareaRef.current) {
+                         textareaRef.current.style.height = 'auto';
+                         textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+                       }
+                     }}
+                     onEnrichAudioClip={async (speechText) => {
+                       if (!speechText.trim()) return;
+                       setInput(speechText);
+                       handleSend(speechText);
+                     }}
+                   />
+                 </motion.div>
+               )}
+             </AnimatePresence>
+
              <div className="flex items-center gap-2 bg-slate-950/40 rounded-xl p-2 border border-white/10 focus-within:border-indigo-500/50 transition-all backdrop-blur-sm">
                 <button 
                   onClick={toggleVoice}
-                  title="Voice Input"
+                  title="Voice Input (Mic)"
                   className={`p-2.5 rounded-lg transition-all ${isListening ? 'bg-red-900/30 text-red-400 border border-red-500/40' : 'text-slate-400 hover:text-white hover:bg-slate-900'}`}
                 >
                   <Mic className={`w-4 h-4 ${isListening ? 'animate-pulse' : ''}`} />
+                </button>
+
+                {/* OBS Desktop Audio Capture Toggle */}
+                <button 
+                  onClick={() => setShowOBSMixer(!showOBSMixer)}
+                  title="OBS Desktop Audio Mixer (Capture System Audio, Browser Tabs, Discord & Mic)"
+                  className={`p-2.5 rounded-lg transition-all ${
+                    showOBSMixer 
+                      ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-400/50 shadow-[0_0_15px_rgba(0,240,255,0.3)]' 
+                      : 'text-slate-400 hover:text-cyan-400 hover:bg-slate-900'
+                  }`}
+                >
+                  <Radio className={`w-4 h-4 ${showOBSMixer ? 'animate-pulse text-cyan-400' : ''}`} />
                 </button>
 
                 {/* Video Upload Trigger */}
@@ -1253,9 +1793,30 @@ function ChatView({ userId, sessionId, onSessionCreated }: { userId?: string, se
                     target.style.height = `${target.scrollHeight}px`;
                   }}
                 />
+
+                {/* In-Place Enhance Draft Prompt Button */}
+                <button
+                  onClick={handleEnhanceCurrentInput}
+                  disabled={!input.trim() || isEnhancingInput}
+                  title="Optimize this prompt into an elite AI Master Prompt (WhisperFlow on Steroids)"
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+                    input.trim() && !isEnhancingInput
+                      ? 'bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 hover:from-cyan-500/30 hover:to-indigo-500/30 text-cyan-300 border border-cyan-400/50 shadow-[0_0_15px_rgba(0,240,255,0.2)]'
+                      : 'text-slate-600 bg-slate-900/50 cursor-not-allowed border border-white/5'
+                  }`}
+                >
+                  {isEnhancingInput ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+                  )}
+                  <span className="hidden sm:inline text-[10px] uppercase font-mono font-bold">
+                    {isEnhancingInput ? 'Optimizing...' : 'Optimize Master Prompt'}
+                  </span>
+                </button>
                 
                 <button 
-                  onClick={handleSend}
+                  onClick={() => handleSend()}
                   disabled={(!input.trim() && !attachedFile) || isLoading || processingMedia}
                   className={`p-2.5 rounded-xl transition-all ${
                     (input.trim() || attachedFile) && !isLoading && !processingMedia 

@@ -8,6 +8,8 @@ export interface KGNodeCluster {
 export interface EnrichedPromptResult {
   originalPrompt: string;
   enrichedPrompt: string;
+  masterPrompt?: string;
+  whisperFlowCleanedPrompt?: string;
   summary: string;
   seoKeywords: string[];
   kgNodeClusters: KGNodeCluster[];
